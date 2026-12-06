@@ -2,145 +2,153 @@
 sidebar_label: NFT Ownables (draft)
 ---
 
-# An Ownable for an NFT
+# An NFT-owned Ownable with contract actions
 
-Build an Ownable companion for an existing ERC-721 token. Alice owns the NFT, creates its companion, and transfers the NFT to Bob. Bob should receive the same Ownable, with its published state and history intact. Transferring the NFT through another wallet should produce the same result.
+Create an Ownable whose ownership comes from an ERC-721 token. Its widget calls the NFT contract to change a mood. The NFT contract checks the caller, pays an event fee, and publishes a public event that updates the Ownable.
 
-**Draft:** the NFT reference is supported today; the complete ownership and transfer flow below still needs implementation. Steps 1 and 2 are usable preparation. Step 3 identifies the first blocker. Later steps describe the intended tutorial and its expected results, not existing wallet controls.
+**Design draft:** this is the intended tutorial, incorporating the NFT ownership and payment model. The NFT integration contract, ownerless Ownable mode, issuer verifier and guarded widget-call bridge still need implementation. The snippets below describe proposed interfaces or expected data, not a runnable integration supplied by the current SDK.
 
-## Before you start
+## The three participants
 
-- Set up the [Ownables SDK](sdk.md) and its Base Sepolia Hub/indexer connection.
-- Use SDK source containing the NFT restoration and `ownable-std` / `ownable-std-macros` 0.13.0 or later.
-- Have an ERC-721 token on Base Sepolia that Alice owns, plus Alice's and Bob's wallets. Alice needs test ETH to send the NFT and pay any Ownable anchoring costs.
-- Know the NFT contract address and token ID. This example uses a token ID below `2^128`, the current Rust reference type's limit.
-- Use non-sensitive demo content. The current Hub bundle endpoint does not enforce NFT-owner-only downloads.
+- **Issuer** deploys the NFT contract and issues the Ownable. The issuer relationship is verified from signed binding and contract provenance evidence.
+- **Alice** initially holds token 17. She uses the widget and can transfer the NFT.
+- **Bob** receives token 17 and becomes the Ownable's effective owner automatically.
 
-The NFT stays in Alice's or Bob's wallet. This example uses no escrow, NFT locking, or wrapping contract.
+The NFT contract's administrator and the holder of a token have different roles. Administrative ownership can be exposed through [ERC-173](https://eips.ethereum.org/EIPS/eip-173); token ownership and transfer follow [ERC-721](https://eips.ethereum.org/EIPS/eip-721).
 
-## 1. Identify the NFT and its owner
+Use Base Sepolia, non-sensitive example content and the [SDK setup](sdk.md) with its Hub and Anchor indexer. Keep transaction gas separate from the event fee: paying the event fee in EQTY does not itself sponsor the user's ETH gas.
 
-Run the following from the SDK directory, where `viem` is already a dependency. Set your RPC URL and replace the example contract address and token ID with your own:
+## 1. Prepare an issuer-controlled NFT contract
 
-```bash
-export NFT_RPC_URL='REPLACE_WITH_YOUR_BASE_SEPOLIA_RPC_URL'
-export NFT_CONTRACT_ADDRESS='REPLACE_WITH_YOUR_ERC721_ADDRESS'
-export NFT_TOKEN_ID='17'
-```
+The first example uses a known, non-upgradeable ERC-721 integration contract deployed by Issuer. Mint token 17 to Alice. The contract needs:
 
-Read the collection and owner at the same observed block:
+- Verifiable issuer/administrative ownership provenance.
+- A verified association between the token and its Ownable subject.
+- A proposed `setMood(tokenId, mood)` method that checks the current holder and validates the mood.
+- A configured Anchor and explicit event-fee payment mode.
+- An EQTY treasury and the ability to approve Anchor to collect its event fees.
 
-```bash
-node --input-type=module <<'JS'
-import { createPublicClient, getAddress, http, parseAbi } from 'viem';
-import { baseSepolia } from 'viem/chains';
+The contract does not need to store the mood itself. It publishes the authorized input; the Ownable derives its mood from the resulting public events.
 
-const address = getAddress(process.env.NFT_CONTRACT_ADDRESS);
-const tokenId = BigInt(process.env.NFT_TOKEN_ID);
-if (tokenId < 0n || tokenId >= (1n << 128n)) {
-  throw new Error('Use a token ID supported by the current Ownable NFT reference.');
-}
-const client = createPublicClient({
-  chain: baseSepolia,
-  transport: http(process.env.NFT_RPC_URL),
-});
-const chainId = await client.getChainId();
-if (chainId !== baseSepolia.id) throw new Error('Expected Base Sepolia.');
-const blockNumber = await client.getBlockNumber();
-const abi = parseAbi([
-  'function supportsInterface(bytes4 interfaceId) view returns (bool)',
-  'function ownerOf(uint256 tokenId) view returns (address)',
-]);
-const isErc721 = await client.readContract({
-  address, abi, functionName: 'supportsInterface', args: ['0x80ac58cd'], blockNumber,
-});
-if (!isErc721) throw new Error('The collection does not advertise ERC-721 support.');
-const owner = await client.readContract({
-  address, abi, functionName: 'ownerOf', args: [tokenId], blockNumber,
-});
-console.log(JSON.stringify({
-  nft: { network: `eip155:${chainId}`, address, id: tokenId.toString(), lock_service: null },
-  owner,
-  observedBlock: blockNumber.toString(),
-}, null, 2));
-JS
-```
+This integration contract is a missing tutorial component. A generic existing ERC-721 does not automatically implement these application methods.
 
-Check that `owner` is Alice's address. Keep the printed NFT reference and block number. This read is a diagnostic observation; it does not create an authenticated Ownable binding.
+## 2. Build an Ownable with NFT-derived ownership
 
-The NFT is identified by the combination of network, contract address, and token ID. Its title, image, and `tokenURI` are display information. The ownership interfaces and transfer event are defined by [ERC-721](https://eips.ethereum.org/EIPS/eip-721).
-
-## 2. Build the companion package
-
-Copy and build the basic starter:
+Start the package from the basic starter:
 
 ```bash
-yarn ownables:copy basic nft-companion
-yarn ownables:build nft-companion
+yarn ownables:copy basic nft-mood
+yarn ownables:build nft-mood
 ```
 
-This creates `ownables/nft-companion.zip`. The starter already accepts an optional `nft` reference, stores it, and returns it from `get_info`. Its initial owner is still the account signing creation, and its private `transfer` handler still changes that owner independently of the NFT.
+These existing commands build the current starter, which still has its own owner and private transfer method. The NFT-specific starter required by this tutorial must remove that competing ownership path and accept the NFT contract's verified mood events.
 
-Inspect the generated `instantiate_msg.json` and `info_response.json` schemas. Both should include `nft`. The expected reference has this shape, using the actual values printed in step 1:
+The proposed `get_info` result is:
 
 ```json
 {
+  "issuer": "VERIFIED_ISSUER_ADDRESS",
+  "ownable_type": "nft_mood",
   "nft": {
     "network": "eip155:84532",
-    "address": "REPLACE_WITH_YOUR_ERC721_ADDRESS",
-    "id": "17",
-    "lock_service": null
+    "address": "BOUND_NFT_CONTRACT_ADDRESS",
+    "id": "17"
   }
 }
 ```
 
-This is a fragment of an instantiate message, not a complete message or a package-wide setting. Each issued Ownable needs its own reference. The legacy `lock_service` field is unused in this tutorial.
+There is no `owner`. The wallet and Hub resolve the effective holder from the NFT contract's `ownerOf(17)`. The Ownable does not mirror it in storage or need an owner-update public event. Ordinary standalone Ownables retain their own direct ownership.
 
-## 3. Issue a companion bound to Alice's NFT
+The existing Rust NFT reference uses `Uint128`; general ERC-721 support needs the full `uint256` token-ID range. Token 17 fits the current representation while that change is designed.
 
-**Current blocker:** the normal SDK issue flow calls `create(pkg, progress)`, which constructs the signed instantiate event without an NFT reference. Although the lower-level builder can construct a message containing `nft`, the wallet does not expose a binding flow.
+## 3. Issue, verify and publish the binding
 
-The intended step is to choose the NFT from step 1 when issuing the companion. Before treating it as NFT-owned, the system must establish that Alice can create this binding and define which Ownable is the companion for this token. An arbitrary NFT reference supplied by a caller is not ownership evidence.
+Issuer signs creation of the Ownable with its NFT reference. Alice does not become the issuer just because she holds the token.
 
-Expected result: the signed creation event contains the reference, `get_info` returns it, and the companion's owner agrees with the verified NFT owner. Keep its Ownable ID for the remaining steps.
+The wallet and Hub verify the signed Ownable issuer and its relationship to the NFT contract's issuer or current/historical administrative owner. A field returned by arbitrary Wasm, or an unverified claim from an arbitrary contract's `issuer()` method, is insufficient.
 
-## 4. Publish the companion for the next owner
+Record the provenance evidence so a valid binding can remain valid after administrative ownership changes. The proposed policy is to verify authority at the binding's authenticated authorization epoch; a former administrator does not automatically receive unlimited rights to establish new bindings later. That temporal policy still needs review.
 
-Publish the companion to the Hub before transferring the NFT. Confirm that the signed event chain, package, and required state are available and verified there.
+Publish the initial package, signed chain and necessary state to the Hub. This lets a future holder recover the companion while the previous holder is offline. Unpublished files or private state on the seller's device cannot be recovered from an NFT transaction.
 
-Expected result: Bob can recover the companion even if Alice's wallet is offline after the sale. The ordinary issue flow does not currently upload a newly forged Ownable to the Hub automatically.
+Current gaps: the normal issue flow does not pass NFT identity into creation, the binding verifier does not exist, and forging does not automatically publish the new Ownable to the Hub.
 
-This tutorial transfers the latest published state. State or files that remain only on Alice's device cannot be recovered from an NFT transaction. Applications with later state changes also need a publication policy.
+## 4. Fund sponsored event fees
 
-## 5. Transfer the NFT from the Ownables wallet
+Load EQTY into the NFT contract's treasury and authorize Anchor to collect the required event fees from that treasury. Configure a fee ceiling and bounded sponsor usage in the NFT integration.
 
-The intended **Transfer** action submits ERC-721 `safeTransferFrom(Alice, Bob, tokenId)` to the referenced NFT contract. Alice confirms that NFT transaction in her wallet.
+Funding the NFT means funding its contract treasury in this example. Separate budgets per token ID require explicit accounting; a shared ERC-20 balance does not provide per-token isolation.
 
-Expected result, after confirmation and synchronization:
+Alice should not need to approve spending her EQTY for a sponsored request. She still needs ETH gas for her transaction unless a separate gas-sponsorship mechanism is added.
 
-1. `ownerOf(tokenId)` returns Bob.
-2. The companion retains its Ownable ID, package, and published history.
-3. The companion's effective owner is Bob in both wallet and Hub.
-4. Alice cannot change ownership by signing a private Ownable transfer.
+## 5. Request the mood action from the widget
 
-**Current blocker:** the SDK always executes a private Ownable `transfer`. The starter has no NFT ownership handler. Routing the button alone would leave an independent private ownership path available.
+The widget requests a declared action. This is a proposed bridge message, not an API available in the current SDK:
 
-An unsuccessful or rejected NFT transaction must leave ownership unchanged. A successful NFT transfer whose Hub synchronization is pending must be shown as pending synchronization, without falling back to a private transfer.
+```json
+{
+  "type": "contract_call",
+  "ownable_id": "CURRENT_OWNABLE_ID",
+  "request_id": "UNIQUE_REQUEST_ID",
+  "action": "set_mood",
+  "args": { "mood": 3 }
+}
+```
 
-## 6. Repeat the transfer outside the Ownables wallet
+The wallet host resolves the NFT address, chain and token ID from the verified binding. It validates `set_mood` against the authenticated action policy, supplies token 17, checks the mood range, obtains the applicable price, and constructs the transaction.
 
-Have Bob transfer the NFT back to Alice through a separate ERC-721 wallet. Close the Ownables wallet during the transaction, then reopen it.
+For this sponsored example, the permitted ETH value sent to the NFT contract is zero. A wallet-controlled confirmation shows the NFT contract, action, token, value and gas. The widget cannot replace the recipient contract or request a larger payment.
 
-Expected result: the companion follows the confirmed NFT transfer and retains the same identity and published state. The transaction sender may be an approved operator; the NFT's resulting owner is the recipient, not necessarily the sender.
+Issuer matching establishes provenance. The action policy must also restrict methods, arguments, value and approvals. Generic signing, token approvals, unrestricted executors and opaque multicalls are outside this widget grant. Transferring the NFT uses a separate wallet-owned action with an explicitly confirmed recipient.
 
-**Current blocker:** Hub indexing currently reads the configured Anchor contract's `Anchored` and `PublicEvent` logs. A normal ERC-721 `Transfer` log comes from the NFT contract and does not enter that pipeline. Calling Anchor from a wallet with a claimed transfer payload is not a substitute for verifying the NFT transfer.
+Calls to additional contracts need their own verified target and action grants. A shared issuer or an address returned by the NFT contract does not automatically authorize arbitrary execution there.
 
-Supporting existing collections therefore needs verified NFT ownership evidence, a replayable ownership update, and catch-up when a wallet was offline. The mechanism is still to be designed.
+## 6. Publish and replay the action
 
-## 7. Open the companion as its new owner
+Alice confirms a call to the NFT contract's proposed mood method. At execution time, the NFT contract checks that Alice is the current holder and that the request satisfies its action and payment rules. It then calls Anchor to publish the event for the bound Ownable.
 
-Open Alice's wallet after the external transfer and find the existing companion through the Hub. Download it and check the same Ownable ID, package, and published history.
+The existing Anchor records its caller as the public-event `source`. Here that is the NFT contract. The Ownable accepts the expected mood event from that contract and applies the new mood. It does not update an owner field.
 
-**Current blocker:** recipient discovery uses the Hub's persisted Ownable owner state. NFT indexing, ownership replay, and the NFT-to-Ownable lookup must be connected before this discovery flow can follow an external transfer automatically.
+The wallet and Hub verify the configured Anchor, chain, subject, NFT source, token and event identity before applying the event. An EOA calling Anchor directly with an equivalent payload has a different source and must not be accepted as the NFT application's state change.
 
-The complete tutorial is ready when both transfer paths work, the old owner cannot change the NFT-derived ownership, failed transactions preserve ownership, and an offline recipient can recover the published companion. Until then, storing an NFT reference demonstrates association only.
+A failed transaction produces no accepted mood update. A successful transaction awaiting indexing is shown as pending synchronization, without creating a replacement private event.
+
+## 7. Choose how requests are priced
+
+All three models use the same event path:
+
+| Model | ETH value sent by the user to the NFT contract | Payment from NFT contract to Anchor | ETH retained by the NFT contract |
+|---|---|---|---|
+| Sponsored event | Zero | EQTY treasury funds the event fee | Zero |
+| ETH-funded event | Quoted ETH event fee plus any declared service price | Required ETH event fee | The service component |
+| ETH revenue, EQTY event | Declared request price | EQTY treasury funds the event fee | The request price |
+
+Transaction gas is additional to the values in this table. The user must approve the actual ETH value and pricing must remain within explicit limits.
+
+The current Anchor burns EQTY from its caller when the call sends no ETH and an EQTY fee is configured. Positive ETH selects its ETH path, which forwards all received ETH to Redeem. To keep service revenue, the NFT contract forwards only the required event fee, or sends no ETH to Anchor and pays in EQTY.
+
+An empty sponsored treasury must not silently switch to a user-funded payment. Fee quotes and ceilings must also be checked at execution time.
+
+## 8. Transfer the NFT and open the same Ownable
+
+Transfer token 17 from Alice to Bob using the wallet's NFT transfer action. It submits the NFT contract's `safeTransferFrom` transaction, with no private Ownable ownership transfer.
+
+After confirmation, `ownerOf(17)` returns Bob. The wallet and Hub use that result for the effective holder and recipient discovery. The Ownable keeps its identity, package and mood history; no owner-update public event is necessary.
+
+Bob opens the published companion and uses the same mood action. The NFT contract rejects later holder-only requests from Alice, even if her wallet has stale cached information.
+
+Finally transfer token 17 back to Alice through an external ERC-721 wallet while the Ownables wallet is closed. Reopening must resolve the new holder and recover the same published companion. Standard NFT transfer indexing may refresh discovery and caches; it does not create an owner field in the Ownable runtime.
+
+## Completion checks
+
+The tutorial is ready to run when:
+
+- NFT-mode `get_info` has no owner field or hidden owner-based authorization path.
+- Issuer/binding provenance is verified consistently by wallet and Hub.
+- The guarded widget call reaches the NFT contract and the resulting Anchor event has the NFT contract as source.
+- Mood updates replay without ownership synchronization events.
+- The three fee modes show the correct ETH value, retained revenue and EQTY debit.
+- Undeclared targets, approvals and payments are rejected by the host.
+- An external NFT transfer changes the effective holder and recipient discovery while preserving the published companion.
+
+Owner-exclusive content access is a separate policy. The current Hub bundle endpoint does not enforce NFT-holder-only downloads, and ownership changes cannot revoke bytes a previous holder has already downloaded.
