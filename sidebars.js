@@ -5,6 +5,7 @@ const sidebars = {
     'sdk',
     'my-first-ownable',
     'public-events',
+    'nft-ownables',
   ],
 };
 
