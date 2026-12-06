@@ -10,6 +10,8 @@ This guide walks through creating your first custom Ownable package based on `ow
 
 ## 1. Copy, Build, and Issue the package
 
+Keep the SDK wallet (`yarn start`) running in one terminal. Run the commands in this guide in a second terminal, from the `ownables-sdk` folder.
+
 Copy the starter Ownable:
 
 ```bash
@@ -22,6 +24,8 @@ Build the Ownable package:
 yarn ownables:build my-first
 ```
 
+The first build can take a few minutes. When it's done, the package is in `ownables/my-first.zip`.
+
 Then open the Ownables SDK wallet and issue it:
 
 1. Click **Issue an Ownable**
@@ -29,16 +33,18 @@ Then open the Ownables SDK wallet and issue it:
 3. Select `ownables/my-first.zip`
 4. Select **My first** from the available packages
 
+Your wallet asks you to sign a message to issue the Ownable. This is a signature, not a transaction, so it costs no gas.
+
 ## 2. Customize the widget
 
-Edit `ownables/my-first/Cargo.toml` to set the description and bump the version:
+Edit `ownables/my-first/Cargo.toml` (not the workspace file `ownables/Cargo.toml`). Under `[package]`, change the existing `description` and `version` lines:
 
 ```toml
 description = "Happiness cannot be traveled to, owned, earned, worn or consumed. Happiness is the experience of living every minute with love, grace, and gratitude."
 version = "0.1.1"
 ```
 
-Then replace `ownables/my-first/assets/index.html` with:
+Then replace the entire contents of `ownables/my-first/assets/index.html` with:
 
 ```html
 <!--<!DOCTYPE html>-->
@@ -72,13 +78,13 @@ In the SDK wallet import `my-first.zip` again. After the import, the version num
 
 ## 3. Interactive widget
 
-Edit `ownables/my-first/Cargo.toml` again and bump:
+Edit `ownables/my-first/Cargo.toml` again and bump the `version` under `[package]`:
 
 ```toml
 version = "0.1.2"
 ```
 
-Then replace `ownables/my-first/assets/index.html` again with:
+Then replace the entire contents of `ownables/my-first/assets/index.html` again with:
 
 ```html
 <html>
@@ -161,7 +167,7 @@ version = "0.1.3"
 
 ### 4.2 Update widget to send execute events
 
-In `ownables/my-first/assets/index.html`, stop mutating `moodIndex` directly in click handlers. Instead, send execute messages:
+In `ownables/my-first/assets/index.html`, stop mutating `moodIndex` directly in click handlers. Instead, send execute messages. Replace the existing `<script>` block with the one below and keep the rest of the file:
 
 ```html
 <script>
@@ -278,5 +284,9 @@ yarn ownables:build my-first
 ```
 
 Import `ownables/my-first.zip` again and issue a new "My First" Ownable. You should now see mood survive refreshes because state is event-driven and queried from the contract, not kept only in widget memory.
+
+Each click on ☁️ or ☀️ is now an execute event signed by the owner, so your wallet asks for a signature on every click.
+
+## Next
 
 Continue with [Public Events](public-events.md) to build an Ownable whose mood is controlled by public events.
