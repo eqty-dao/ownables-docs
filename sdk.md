@@ -2,7 +2,7 @@
 
 `ownables-sdk` is a development kit for Ownables. It includes the Ownables SDK wallet as a web application and a local setup to build Ownables packages.
 
-The SDK wallet is used to connect a wallet account, import or create Ownables, run widget actions, and manage transfer, lock, and consume flows. The same repository also contains Ownable projects under `ownables/` and build tooling that produces zip packages from those projects.
+The SDK wallet is used to connect a wallet account, import or create Ownables, run widget actions, publish public events, and manage transfer and consume flows. The same repository also contains Ownable projects under `ownables/` and build tooling that produces zip packages from those projects.
 
 ## Requirements
 
@@ -18,6 +18,14 @@ Clone and install in `../ownables-sdk`.
 cd ../ownables-sdk
 yarn install
 ```
+
+Create a `.env` file in the SDK root and set your WalletConnect Project ID before starting the wallet:
+
+```dotenv
+VITE_WALLETCONNECT_PROJECT_ID=your_project_id
+```
+
+A Project ID is required on localhost too. Without it, the SDK stops with `No projectId found` and the wallet page stays empty. You can create a project at [WalletConnect](https://walletconnect.network/).
 
 If you plan to build Ownables from source:
 
@@ -40,9 +48,24 @@ Open the local URL printed by Vite.
 ## Tutorials
 
 - [My First Ownable](my-first-ownable.md)
+- [Public Events](public-events.md)
 
 ### Environment variables
 
-You can specify the hub and Base endpoint via the `.env` file.
+You can configure the Hub and Base endpoints via the `.env` file.
 
-If you want to host the SDK wallet, rather than running it on localhost, you'll need to [obtain a WalletConnect project ID](https://walletconnect.network/) and set `VITE_WALLETCONNECT_PROJECT_ID`.
+For the Public Events tutorial on Base Sepolia, configure:
+
+- `VITE_BASE_SEPOLIA_RPC_URL`: the RPC endpoint used by the wallet
+- `VITE_BASE_SEPOLIA_ANCHOR_ADDRESS`: the deployed Anchor contract address
+- `VITE_HUB`: the Hub URL, used to track indexed public events
+
+Use the Anchor deployment and RPC network that match the Hub's Base Sepolia configuration. Restart the SDK after changing `.env`.
+
+The Hub must allow your SDK's exact origin through CORS. For a local SDK at `http://localhost:3000`, set `CORS_ORIGINS=http://localhost:3000` on your Hub. `localhost` and `127.0.0.1` are different origins, and the port must match too. The hosted demo Hub does not allow arbitrary local origins; use your own Hub for local development.
+
+Run the Hub's indexer against Base Sepolia as well. A healthy Hub without an active indexer cannot confirm new public events.
+
+Choose a Hub RPC that supports `eth_getLogs` requests spanning 2,000 blocks. The public `https://sepolia.base.org` endpoint rejected ranges above 200 blocks during testing, which prevents the current Hub indexer from catching up. Also check that your wallet RPC accepts requests from the browser. `https://base-sepolia-rpc.publicnode.com` worked for both checks during testing.
+
+`VITE_WALLETCONNECT_PROJECT_ID` is required both locally and when hosting the SDK wallet.
