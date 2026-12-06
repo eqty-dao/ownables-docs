@@ -4,6 +4,7 @@ const sidebars = {
     'README',
     'sdk',
     'my-first-ownable',
+    'public-events',
   ],
 };
 

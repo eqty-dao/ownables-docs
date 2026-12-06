@@ -278,3 +278,5 @@ yarn ownables:build my-first
 ```
 
 Import `ownables/my-first.zip` again and issue a new "My First" Ownable. You should now see mood survive refreshes because state is event-driven and queried from the contract, not kept only in widget memory.
+
+Continue with [Public Events](public-events.md) to build an Ownable whose mood is controlled by public events.
