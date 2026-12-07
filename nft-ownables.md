@@ -10,11 +10,11 @@ Create an Ownable whose ownership comes from an ERC-721 token. Its widget calls 
 
 ## The three participants
 
-- **Issuer** deploys the NFT contract and issues the Ownable. The issuer relationship is verified from signed binding and contract provenance evidence.
+- **Issuer** deploys the NFT contract and issues the Ownable. The wallet automatically matches the signed Ownable issuer to the signer of the NFT contract deployment transaction.
 - **Alice** initially holds token 17. She uses the widget and can transfer the NFT.
 - **Bob** receives token 17 and becomes the Ownable's effective owner automatically.
 
-The NFT contract's administrator and the holder of a token have different roles. Administrative ownership can be exposed through [ERC-173](https://eips.ethereum.org/EIPS/eip-173); token ownership and transfer follow [ERC-721](https://eips.ethereum.org/EIPS/eip-721).
+For this tutorial, NFT issuer means the signer of the NFT contract deployment transaction. Token ownership and transfer follow [ERC-721](https://eips.ethereum.org/EIPS/eip-721). A contract's reported `owner()` is not used to establish its issuer.
 
 Use Base Sepolia, non-sensitive example content and the [SDK setup](sdk.md) with its Hub and Anchor indexer. Keep transaction gas separate from the event fee: paying the event fee in EQTY does not itself sponsor the user's ETH gas.
 
@@ -22,7 +22,7 @@ Use Base Sepolia, non-sensitive example content and the [SDK setup](sdk.md) with
 
 The first example uses a known, non-upgradeable ERC-721 integration contract deployed by Issuer. Mint token 17 to Alice. The contract needs:
 
-- Verifiable issuer/administrative ownership provenance.
+- A verifiable deployment transaction signed by the same issuer as the Ownable.
 - A verified association between the token and its Ownable subject.
 - A proposed `setMood(tokenId, mood)` method that checks the current holder and validates the mood.
 - A configured Anchor and explicit event-fee payment mode.
@@ -65,10 +65,11 @@ The existing Rust NFT reference uses `Uint128`; general ERC-721 support needs th
 
 Issuer signs creation of the Ownable with its NFT reference. Alice does not become the issuer just because she holds the token.
 
-The wallet and Hub verify the signed Ownable issuer and its relationship to the NFT contract's issuer or current/historical administrative owner. A field returned by arbitrary Wasm, or an unverified claim from an arbitrary contract's `issuer()` method, is insufficient.
+The wallet and Hub automatically verify that the signed Ownable issuer equals the signer of the NFT contract deployment transaction. The confirmed transaction and receipt must correspond to the referenced contract on the referenced chain. Contract-returned `owner()` or `issuer()` values are not accepted as substitutes.
 
-Record the provenance evidence so a valid binding can remain valid after administrative ownership changes. The proposed policy is to verify authority at the binding's authenticated authorization epoch; a former administrator does not automatically receive unlimited rights to establish new bindings later. That temporal policy still needs review.
+This tutorial uses direct deployment. Factory-created contracts need explicit deployment provenance support; the factory address or signer of an unrelated transaction must not be guessed as the issuer.
 
+The issuer check runs in the background. The user does not need to find deployment evidence, inspect ownership history or approve a separate issuer-trust dialog. A deployment transaction hash can be supplied as a lookup hint, but the wallet/Hub verify it rather than trusting the supplied value. Missing evidence does not enable widget writes.
 Publish the initial package, signed chain and necessary state to the Hub. This lets a future holder recover the companion while the previous holder is offline. Unpublished files or private state on the seller's device cannot be recovered from an NFT transaction.
 
 Current gaps: the normal issue flow does not pass NFT identity into creation, the binding verifier does not exist, and forging does not automatically publish the new Ownable to the Hub.
@@ -99,9 +100,9 @@ The wallet host resolves the NFT address, chain and token ID from the verified b
 
 For this sponsored example, the permitted ETH value sent to the NFT contract is zero. A wallet-controlled confirmation shows the NFT contract, action, token, value and gas. The widget cannot replace the recipient contract or request a larger payment.
 
-Issuer matching establishes provenance. The action policy must also restrict methods, arguments, value and approvals. Generic signing, token approvals, unrestricted executors and opaque multicalls are outside this widget grant. Transferring the NFT uses a separate wallet-owned action with an explicitly confirmed recipient.
+Issuer matching is automatic provenance verification. The host also enforces permitted targets, methods, arguments, value and approvals without asking the user to configure those rules. Generic signing, token approvals, unrestricted executors and opaque multicalls are outside this widget grant. Transferring the NFT uses a separate wallet-owned action with an explicitly confirmed recipient.
 
-Calls to additional contracts need their own verified target and action grants. A shared issuer or an address returned by the NFT contract does not automatically authorize arbitrary execution there.
+Calls to additional contracts must pass the same deployment-signer check and the host action policy. A widget cannot redirect the request to an unrelated token contract, for example to transfer LINK from the connected wallet. The host does not create token approvals or expose arbitrary signing for that purpose. A contract with a pre-existing token allowance can still spend within that allowance through its own code; issuer matching alone is not a universal safety guarantee.
 
 ## 6. Publish and replay the action
 
