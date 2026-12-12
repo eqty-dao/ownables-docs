@@ -10,6 +10,7 @@ We build the emoji widget again, this time with both buttons publishing events t
 - Dependencies are installed with `yarn install`
 - Rust toolchain setup is completed with `yarn rustup`
 - A wallet is connected to Base Sepolia, with test ETH for transaction gas and any Anchor fee
+  - Get test ETH and test EQTY from the [EQTY faucet](https://faucet.eqty.me/)
 - The SDK is configured with a Base Sepolia RPC, Anchor contract, and Hub, following the [SDK setup](sdk.md#environment-variables). The Hub must allow the SDK's origin through CORS and run its Base Sepolia indexer.
 
 [My First Ownable](my-first-ownable.md) introduces packages, widgets, and state. You don't need its project or an existing Ownable for this guide. Run the commands from the `ownables-sdk` directory.
