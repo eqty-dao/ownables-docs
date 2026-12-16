@@ -37,6 +37,7 @@ const config = {
           rehypePlugins: [rehypeGitBook],
           include: [
             '*.md',
+            'nft-ownables/**/*.md',
           ],
           exclude: [
             '**/node_modules/**',
