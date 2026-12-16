@@ -71,7 +71,7 @@ Replace its `emitPublicEvent` function with:
 
 ```solidity
 function emitPublicEvent(
-    bytes32 subjectId, string calldata eventType, bytes calldata data
+bytes32 subjectId, string calldata eventType, bytes calldata data
 ) external payable {
     if (msg.value > 0) {
         require(msg.value >= ETH_FEE, "Insufficient ETH fee");
@@ -160,7 +160,7 @@ Add these tests inside `MoodNFTTest`:
 ```solidity
 function testContractPaysEqtyFee() public {
     nft.mint(alice, TOKEN_ID);
-        uint256 beforeBalance = eqty.balanceOf(address(nft));
+    uint256 beforeBalance = eqty.balanceOf(address(nft));
     vm.prank(alice);
     nft.setMood(TOKEN_ID, 3);
     assertEq(eqty.balanceOf(address(nft)), beforeBalance - anchor.EQTY_FEE());
@@ -170,7 +170,7 @@ function testContractPaysEqtyFee() public {
 
 function testEmptyTreasuryReverts() public {
     nft.mint(alice, TOKEN_ID);
-        uint256 balance = eqty.balanceOf(address(nft));
+    uint256 balance = eqty.balanceOf(address(nft));
     vm.prank(address(nft));
     eqty.burn(balance);
     vm.prank(alice);
@@ -233,7 +233,7 @@ function setMood(uint256 tokenId, uint8 mood) external payable nonReentrant {
         eqty.forceApprove(address(anchor), fee);
     }
     anchor.emitPublicEvent{value: ethFee}(
-        subjectId, "set_mood", abi.encode(tokenId, mood)
+    subjectId, "set_mood", abi.encode(tokenId, mood)
     );
 }
 ```
@@ -253,7 +253,7 @@ Then add these tests inside `MoodNFTTest`:
 ```solidity
 function testHolderPaysEthFee() public {
     nft.mint(alice, TOKEN_ID);
-        nft.setFees(MoodNFT.FeeMode.Eth, 0);
+    nft.setFees(MoodNFT.FeeMode.Eth, 0);
     uint256 fee = nft.quoteRequest();
     uint256 eqtyBefore = eqty.balanceOf(address(nft));
     vm.deal(alice, 1 ether);
@@ -266,7 +266,7 @@ function testHolderPaysEthFee() public {
 
 function testIncorrectPaymentReverts() public {
     nft.mint(alice, TOKEN_ID);
-        nft.setFees(MoodNFT.FeeMode.Eth, 0);
+    nft.setFees(MoodNFT.FeeMode.Eth, 0);
     vm.prank(alice);
     vm.expectRevert("Incorrect payment");
     nft.setMood(TOKEN_ID, 3);
@@ -276,9 +276,9 @@ function testIncorrectPaymentReverts() public {
 
 function testZeroEthQuoteUsesEqty() public {
     nft.mint(alice, TOKEN_ID);
-        nft.setFees(MoodNFT.FeeMode.Eth, 0);
+    nft.setFees(MoodNFT.FeeMode.Eth, 0);
     vm.mockCall(address(anchor), abi.encodeWithSelector(
-        IAnchor.quoteEthCost.selector, uint256(1)
+    IAnchor.quoteEthCost.selector, uint256(1)
     ), abi.encode(uint256(0)));
     vm.prank(alice);
     nft.setMood(TOKEN_ID, 3);
@@ -309,7 +309,7 @@ Add the revenue tests:
 ```solidity
 function testRequestRevenueStaysInNft() public {
     nft.mint(alice, TOKEN_ID);
-        nft.setFees(MoodNFT.FeeMode.EqtyWithRevenue, 0.000001 ether);
+    nft.setFees(MoodNFT.FeeMode.EqtyWithRevenue, 0.000001 ether);
     uint256 price = nft.quoteRequest();
     vm.deal(alice, 1 ether);
     vm.prank(alice);

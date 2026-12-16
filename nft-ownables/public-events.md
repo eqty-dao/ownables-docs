@@ -8,7 +8,7 @@ Work in `nft-mood-contract`, continuing with the four passing tests from the pre
 
 A mood click will produce an Anchor `PublicEvent` log. It carries a **subject ID** identifying the Ownable, a **source** identifying the contract that called Anchor, an **event type** and ABI-encoded **data**. The Ownable will use these fields to accept and replay the action.
 
-We will add this behavior in two steps: bind a token to a subject, then publish its mood.
+We will connect the contract to Anchor, derive the event subject from the NFT ID, and publish its mood.
 
 ## 1. Connect the NFT to Anchor
 
@@ -144,10 +144,10 @@ Then add the event test:
 ```solidity
 function testHolderPublishesMood() public {
     nft.mint(alice, TOKEN_ID);
-        vm.expectEmit(true, true, false, true, address(anchor));
+    vm.expectEmit(true, true, false, true, address(anchor));
     emit PublicEvent(
-        bytes32(TOKEN_ID), address(nft), "set_mood", abi.encode(uint256(TOKEN_ID), uint8(3)),
-        uint64(block.timestamp)
+    bytes32(TOKEN_ID), address(nft), "set_mood", abi.encode(uint256(TOKEN_ID), uint8(3)),
+    uint64(block.timestamp)
     );
     vm.prank(alice);
     nft.setMood(TOKEN_ID, 3);
@@ -176,21 +176,21 @@ function testUnknownTokenCannotPublish() public {
 }
 function testOtherAccountCannotSetMood() public {
     nft.mint(alice, TOKEN_ID);
-        vm.prank(bob);
+    vm.prank(bob);
     vm.expectRevert("Only NFT holder");
     nft.setMood(TOKEN_ID, 3);
 }
 
 function testMoodMustBeInRange() public {
     nft.mint(alice, TOKEN_ID);
-        vm.prank(alice);
+    vm.prank(alice);
     vm.expectRevert("Invalid mood");
     nft.setMood(TOKEN_ID, 5);
 }
 
 function testTransferChangesWhoCanSetMood() public {
     nft.mint(alice, TOKEN_ID);
-        vm.prank(alice);
+    vm.prank(alice);
     nft.safeTransferFrom(alice, bob, TOKEN_ID);
     vm.prank(alice);
     vm.expectRevert("Only NFT holder");
