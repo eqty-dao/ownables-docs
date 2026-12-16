@@ -109,7 +109,7 @@ pub fn instantiate(
 ) -> Result<Response, ContractError> {
     let nft = msg.nft.ok_or_else(|| ContractError::CustomError {
         val: "An NFT binding is required".to_string(),
-    })?;
+    })?.into_nft(&msg.ownable_id)?;
     set_contract_version(
         deps.storage, env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"),
     )?;
@@ -132,7 +132,7 @@ pub fn instantiate(
 }
 ```
 
-The issuance message supplies `nft`. The first check makes the binding mandatory for this package. The issuer comes from the authenticated message sender. The function stores both, initializes the mood and creates the display metadata.
+The issuance message supplies the NFT network and contract address. `into_nft(&msg.ownable_id)` runs inside the Ownable contract during forging: it derives the NFT ID from its own ID using Keccak-256 of the decoded hexadecimal bytes. It returns an `NFT` value with a `Uint256` ID. The first check makes the NFT contract reference mandatory for this package. The issuer comes from the authenticated message sender. The function stores the calculated identity, initializes the mood and creates the display metadata.
 
 Replace `execute` with the following and remove the starter's `try_transfer` function:
 
@@ -219,8 +219,8 @@ Create `ownables/nft-mood/src/tests.rs` with these imports and helpers:
 ```rust
 use alloy_sol_types::sol;
 use cosmwasm_std::testing::{mock_dependencies, mock_env};
-use cosmwasm_std::{Addr, Binary, DepsMut, MessageInfo, Uint128};
-use ownable_std::{encode_abi, NFT, PublicEvent};
+use cosmwasm_std::{Addr, Binary, DepsMut, MessageInfo, Uint256};
+use ownable_std::{encode_abi, NftInput, PublicEvent};
 
 use crate::contract::{instantiate, register};
 use crate::msg::InstantiateMsg;
@@ -235,20 +235,23 @@ fn info() -> MessageInfo {
 
 fn init(deps: DepsMut) {
     instantiate(deps, mock_env(), info(), InstantiateMsg {
-        ownable_id: "test-ownable".to_string(),
+        ownable_id: "00".to_string(),
         ownable_type: Some("nft-mood".to_string()),
         network_id: 1,
         package: "test-package".to_string(),
-        nft: Some(NFT {
+        nft: Some(NftInput {
             network: "eip155:84532".to_string(),
             address: NFT_ADDRESS.to_string(),
-            id: Uint128::new(17),
-            lock_service: None,
         }),
     }).unwrap();
 }
 
-fn event(token: u64, mood: u8) -> PublicEvent {
+fn token_id() -> Uint256 {
+    NftInput { network: "eip155:84532".into(), address: NFT_ADDRESS.into() }
+        .into_nft("00").unwrap().id
+}
+
+fn event(token: Uint256, mood: u8) -> PublicEvent {
     PublicEvent {
         source: NFT_ADDRESS.to_string(),
         event_type: "set_mood".to_string(),
@@ -261,7 +264,7 @@ fn event(token: u64, mood: u8) -> PublicEvent {
 }
 ```
 
-`init` creates an instance bound to token #17. `event` builds the same ABI payload as Solidity, wrapped in the public-event envelope the host delivers. The test addresses and event identifiers are local fixture data.
+`init` forges an instance before an NFT is minted. The input specifies only the NFT contract and network. `token_id` reads the same deterministic derivation used by the contract. `event` builds the same ABI payload as Solidity, wrapped in the public-event envelope the host delivers. The test addresses and event identifiers are local fixture data.
 
 Add the replay test to the same file:
 
@@ -271,9 +274,9 @@ fn replay_applies_moods_in_order() {
     let mut deps = mock_dependencies();
     init(deps.as_mut());
     assert_eq!(CONFIG.load(&deps.storage).unwrap().mood, 2);
-    register(info(), deps.as_mut(), event(17, 3)).unwrap();
+    register(info(), deps.as_mut(), event(token_id(), 3)).unwrap();
     assert_eq!(CONFIG.load(&deps.storage).unwrap().mood, 3);
-    register(info(), deps.as_mut(), event(17, 1)).unwrap();
+    register(info(), deps.as_mut(), event(token_id(), 1)).unwrap();
     assert_eq!(CONFIG.load(&deps.storage).unwrap().mood, 1);
 }
 ```
@@ -289,7 +292,7 @@ Add the source test:
 fn rejects_a_different_event_source() {
     let mut deps = mock_dependencies();
     init(deps.as_mut());
-    let mut forged = event(17, 3);
+    let mut forged = event(token_id(), 3);
     forged.source = "0x2222222222222222222222222222222222222222".to_string();
     assert!(register(info(), deps.as_mut(), forged).is_err());
     assert_eq!(CONFIG.load(&deps.storage).unwrap().mood, 2);
@@ -305,8 +308,8 @@ Then add the payload tests:
 fn rejects_wrong_token_and_invalid_mood() {
     let mut deps = mock_dependencies();
     init(deps.as_mut());
-    assert!(register(info(), deps.as_mut(), event(18, 3)).is_err());
-    assert!(register(info(), deps.as_mut(), event(17, 5)).is_err());
+    assert!(register(info(), deps.as_mut(), event(token_id() + Uint256::one(), 3)).is_err());
+    assert!(register(info(), deps.as_mut(), event(token_id(), 5)).is_err());
     assert_eq!(CONFIG.load(&deps.storage).unwrap().mood, 2);
 }
 
@@ -314,7 +317,7 @@ fn rejects_wrong_token_and_invalid_mood() {
 fn rejects_malformed_payload() {
     let mut deps = mock_dependencies();
     init(deps.as_mut());
-    let mut broken = event(17, 3);
+    let mut broken = event(token_id(), 3);
     broken.data = Binary::from(vec![1]);
     assert!(register(info(), deps.as_mut(), broken).is_err());
     assert_eq!(CONFIG.load(&deps.storage).unwrap().mood, 2);
@@ -323,13 +326,39 @@ fn rejects_malformed_payload() {
 
 These exercise a different token in the same collection, an out-of-range mood and bytes that cannot be decoded. In each case the mood stays at its initial value.
 
+Add a test for the forged NFT metadata:
+
+```rust
+#[test]
+fn forging_returns_calculated_nft_id_before_minting() {
+    use cosmwasm_std::from_json;
+    use ownable_std::NFT;
+    #[derive(serde::Deserialize)]
+    struct Info { nft: NFT }
+    let mut deps = mock_dependencies();
+    init(deps.as_mut());
+    let response: Info = from_json(crate::contract::query(
+        deps.as_ref(), mock_env(), crate::msg::QueryMsg::GetInfo {},
+    ).unwrap()).unwrap();
+    assert_eq!(response.nft.id, token_id());
+    assert_eq!(hex_for_subject(response.nft.id),
+        "bc36789e7a1e281436464229828f817d6612f7b477d66591ff96a9e064bcc98a");
+}
+
+fn hex_for_subject(id: Uint256) -> String {
+    id.to_be_bytes().iter().map(|byte| format!("{byte:02x}")).collect()
+}
+```
+
+This test only runs the Ownable's Wasm contract logic. It calculates and returns the final NFT identity while the NFT has not yet been minted. The expected hash is an independent test vector for the decoded Ownable ID byte `00`.
+
 From `ownables-sdk`, run:
 
 ```bash
 cargo test --manifest-path ownables/Cargo.toml -p ownable-nft-mood --lib
 ```
 
-Expect four passing tests. Build the package:
+Expect five passing tests. Build the package:
 
 ```bash
 yarn ownables:build nft-mood

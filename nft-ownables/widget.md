@@ -162,7 +162,7 @@ cloud.addEventListener("click", () => changeMood(moodIndex - 1));
 sun.addEventListener("click", () => changeMood(moodIndex + 1));
 ```
 
-For a click on **☀️** while the mood is 2, the request contains `action: "set_mood"` and `args: { mood: 3 }`. The host combines that with the declaration to call `MoodNFT.setMood(17, 3)` on the bound address.
+For a click on **☀️** while the mood is 2, the request contains `action: "set_mood"` and `args: { mood: 3 }`. The host combines that with the declaration to call `MoodNFT.setMood(NFT_ID, 3)` on the bound address.
 
 `request_id` connects this click to its result. The host replies with `type: "contract_call_result"`, the same `ownable_id` and `request_id`, and either a confirmed `transaction_hash` or `error: { code, message }`.
 
@@ -181,7 +181,7 @@ On the [next page](deployment.md), we will deploy, issue and open this package. 
 | Action | Expected result |
 | --- | --- |
 | Open as Alice, the NFT holder | The middle emoji appears and both buttons are enabled |
-| Click **☀️** | Buttons disable and the wallet requests confirmation for `setMood(17, 3)` |
+| Click **☀️** | Buttons disable and the wallet requests confirmation for `setMood(NFT_ID, 3)` |
 | Cancel the wallet request | An error message appears; buttons become available and the mood stays the same |
 | Click again and confirm | The transaction succeeds and the Ownable state changes the emoji to 🙂 |
 | Open as another account | The host disables mood actions |

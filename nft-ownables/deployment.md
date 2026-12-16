@@ -16,7 +16,7 @@ Run the contract tests one last time from `nft-mood-contract`:
 forge test -vv
 ```
 
-Expect nineteen passing tests. From `ownables-sdk`, run the replay tests and build the package:
+Expect seventeen passing tests. From `ownables-sdk`, run the replay tests and build the package:
 
 ```bash
 cargo test --manifest-path ownables/Cargo.toml -p ownable-nft-mood --lib
@@ -28,7 +28,7 @@ Open the SDK URL printed by Vite. Its RPC, Anchor and Hub configuration must ref
 
 Use three roles throughout this page: the **issuer** deploys and issues, **Alice** starts as holder, and **Bob** receives the NFT. The issuer signs the contract deployment and the Ownable issuance with the same account. This allows the wallet to verify their provenance automatically.
 
-## 2. Deploy and mint NFT #17
+## 2. Deploy the NFT contract
 
 Set the Base Sepolia RPC and the Anchor and EQTY addresses from the same environment used by the SDK. Set Alice's address as well:
 
@@ -53,26 +53,9 @@ Copy the reported **Deployed to** address:
 export NFT_ADDRESS="0xDEPLOYED_MOOD_NFT_ADDRESS"
 ```
 
-Mint token #17, signing with the same issuer account:
+Keep the deployed address for forging. The contract exists now; we will mint the NFT after the Ownable has calculated its ID.
 
-```bash
-cast send "$NFT_ADDRESS" "mint(address,uint256)" "$ALICE_ADDRESS" 17 \
-  --rpc-url "$BASE_SEPOLIA_RPC_URL" --interactive
-```
-
-Check its holder:
-
-```bash
-cast call "$NFT_ADDRESS" "ownerOf(uint256)(address)" 17 \
-  --rpc-url "$BASE_SEPOLIA_RPC_URL"
-```
-
-The result should be Alice's address. Keep these environment variables for the later Solidity commands.
-
-
-The deployment command uses the two-argument constructor we added on the fees page. A Base Sepolia transaction now creates the actual collection; the local test fixture remains a separate environment.
-
-## 3. Issue and bind the Ownable
+## 3. Forge the Ownable
 
 Build the package:
 
@@ -85,11 +68,11 @@ Open the SDK wallet with the **issuer account**, the account that deployed `Mood
 1. Click **Issue an Ownable**, then **Upload package**.
 2. Select `ownables/nft-mood.zip`, then **NFT Mood**.
 3. Choose **Link to NFT**.
-4. Select **Base Sepolia**, enter the `NFT_ADDRESS`, and set token ID to **17**.
+4. Select **Base Sepolia** and enter `NFT_ADDRESS`.
 5. Issue the Ownable and publish its package and initial event chain to the Hub.
-6. Open **More information** and copy the **Public event subject ID**.
+6. Open **More information** and copy the calculated **NFT token ID**, using its decimal string exactly.
 
-The wallet checks the deployment signer automatically. The issuer signs the Ownable issuance; Alice holds the NFT.
+The wallet checks the deployment signer automatically. The issuer signs the Ownable issuance. The Ownable contract derives the NFT ID locally; the NFT will be minted to Alice next.
 
 For this instance, `get_info` returns the following shape, with the real addresses substituted:
 
@@ -100,35 +83,28 @@ For this instance, `get_info` returns the following shape, with the real address
   "nft": {
     "network": "eip155:84532",
     "address": "0xDEPLOYED_MOOD_NFT_ADDRESS",
-    "id": "17",
-    "lock_service": null
+    "id": "CALCULATED_UINT256_TOKEN_ID"
   }
 }
 ```
 
-The `nft` value is part of the signed instantiate message, which authenticates the association.
+The signed instantiate message contains the NFT network and contract address. The Ownable contract calculates `nft.id` itself from `msg.ownable_id`; the caller supplies no token ID.
 
-In the Solidity project terminal, bind the copied subject using the issuer account:
+## 4. Mint the NFT using the forged metadata
+
+In the Solidity terminal, set the exact decimal NFT ID copied from `get_info`:
 
 ```bash
-export SUBJECT_ID="0xCOPIED_32_BYTE_PUBLIC_EVENT_SUBJECT"
-cast send "$NFT_ADDRESS" "bind(uint256,bytes32)" 17 "$SUBJECT_ID" \
+export NFT_ID="CALCULATED_UINT256_TOKEN_ID"
+cast send "$NFT_ADDRESS" "mint(address,uint256)" "$ALICE_ADDRESS" "$NFT_ID" \
   --rpc-url "$BASE_SEPOLIA_RPC_URL" --interactive
-```
-
-Copy the subject ID exactly, including `0x`. It identifies the Ownable's event stream.
-
-
-Check the on-chain association from the Solidity terminal:
-
-```bash
-cast call "$NFT_ADDRESS" "subjects(uint256)(bytes32)" 17 \
+cast call "$NFT_ADDRESS" "ownerOf(uint256)(address)" "$NFT_ID" \
   --rpc-url "$BASE_SEPOLIA_RPC_URL"
 ```
 
-It should equal the copied subject. This completes the connection in both directions: the signed Ownable identifies the NFT, and the NFT routes application events to that Ownable's subject.
+Sign the mint transaction as the issuer. The holder query should now return Alice. The ID is the value already calculated by the Ownable; minting creates the matching NFT. Future NFT actions convert that token ID to `bytes32` when calling Anchor.
 
-## 4. Fund the event fees and change the mood
+## 5. Fund the event fees and change the mood
 
 The default fee mode is `Eqty`. Fund the NFT contract from the issuer's EQTY balance. First quote the fee for one event:
 
@@ -147,7 +123,7 @@ cast send "$EQTY_ADDRESS" "transfer(address,uint256)" "$NFT_ADDRESS" "$FUNDING_A
 ```
 
 1. Connect the SDK wallet as **Alice** and open the NFT's Ownable.
-2. Click **☀️** and approve `MoodNFT.setMood(17, 3)` in the wallet.
+2. Click **☀️** and approve `MoodNFT.setMood(NFT_ID, 3)` in the wallet.
 3. The transaction sends **0 ETH** to `MoodNFT`, apart from the network gas fee.
 4. Wait for the emoji to change from 😐 to 🙂.
 5. Open **More information** to see a `set_mood` public event whose source is `NFT_ADDRESS`.
@@ -156,9 +132,9 @@ cast send "$EQTY_ADDRESS" "transfer(address,uint256)" "$NFT_ADDRESS" "$FUNDING_A
 The contract approves the quoted EQTY fee from its own treasury. If the treasury runs out, the request reverts and the mood stays unchanged.
 
 
-If the transaction reverts, inspect the reason: `Only NFT holder` means the signing account differs from `ownerOf(17)`; `Not bound` means the subject still needs binding; `Fund EQTY treasury` means the NFT balance is below the current event fee. If the receipt succeeds while the emoji is still unchanged, check Hub indexing and the public event's subject and source in **More information**.
+If the transaction reverts, inspect the reason: `Only NFT holder` means the signing account differs from `ownerOf(NFT_ID)`; `Fund EQTY treasury` means the NFT balance is below the current event fee. If the receipt succeeds while the emoji is still unchanged, check Hub indexing and the public event's subject and source in **More information**.
 
-## 5. Try the other payment modes
+## 6. Try the other payment modes
 
 Use the issuer account for `setFees`. The widget stays the same: the host reads `quoteRequest()` and shows the payment before asking for a signature.
 
@@ -199,10 +175,10 @@ cast send "$NFT_ADDRESS" "setFees(uint8,uint256)" 0 0 \
   --rpc-url "$BASE_SEPOLIA_RPC_URL" --interactive
 ```
 
-## 6. Transfer the NFT and keep the mood
+## 7. Transfer the NFT and keep the mood
 
 1. Connect as Alice, select **Transfer** on the NFT Ownable, and enter Bob's address.
-2. Confirm the ERC-721 `safeTransferFrom(Alice, Bob, 17)` transaction.
+2. Confirm the ERC-721 `safeTransferFrom(Alice, Bob, NFT_ID)` transaction.
 3. Connect as Bob and open the same Ownable from his NFT inventory.
 4. Check that its mood is unchanged, then use **☁️** to change it.
 5. Reconnect as Alice. Her controls are disabled and `setMood` from her account now reverts.
@@ -214,7 +190,7 @@ To test a transfer outside the Ownables wallet, send the NFT back with `cast`, s
 ```bash
 export BOB_ADDRESS="0xBOB_ADDRESS"
 cast send "$NFT_ADDRESS" "safeTransferFrom(address,address,uint256)" \
-  "$BOB_ADDRESS" "$ALICE_ADDRESS" 17 \
+  "$BOB_ADDRESS" "$ALICE_ADDRESS" "$NFT_ID" \
   --rpc-url "$BASE_SEPOLIA_RPC_URL" --interactive
 ```
 

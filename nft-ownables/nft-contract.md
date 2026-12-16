@@ -4,7 +4,7 @@ sidebar_label: An NFT and its holder
 
 # An NFT and its holder
 
-Work in `nft-mood-contract`. We will first deploy an empty NFT collection, then add minting and prove that transferring token #17 changes its holder.
+Work in `nft-mood-contract`. We will first deploy an empty NFT collection, then add minting and prove that transferring the NFT changes its holder.
 
 ## 1. Give the collection a name and issuer
 
@@ -29,6 +29,8 @@ contract MoodNFT is ERC721 {
 
 `msg.sender` is the account deploying this contract. We store it as `issuer`. `immutable` fixes that address at deployment. We will use it to authorize minting; each token has its own holder, recorded by ERC-721.
 
+The mint function will eventually receive the ID returned by the forged Ownable. For the local tests we use the subject hash of the test Ownable ID `00`. This gives the tests a full-width ID before the Rust contract is introduced.
+
 ## 2. Test the deployment
 
 Create `test/MoodNFT.t.sol`:
@@ -44,6 +46,7 @@ contract MoodNFTTest is Test {
     MoodNFT nft;
     address alice;
     address bob;
+    uint256 constant TOKEN_ID = uint256(keccak256(hex"00"));
 
     function setUp() public {
         alice = makeAddr("alice");
@@ -86,20 +89,20 @@ function mint(address to, uint256 tokenId) external onlyIssuer {
 
 A modifier runs before the function body. Here it requires the caller to be the deployment issuer. The `_` marks where the function body runs after that check.
 
-`_safeMint(to, tokenId)` creates one token with that ID and assigns it to `to`. For a contract recipient it also checks that the recipient supports receiving ERC-721 tokens. We will mint #17 to Alice.
+`_safeMint(to, tokenId)` creates one token with that ID and assigns it to `to`. For a contract recipient it also checks that the recipient supports receiving ERC-721 tokens. We will mint this test NFT to Alice.
 
 Add these two tests inside `MoodNFTTest`:
 
 ```solidity
 function testIssuerMintsToAlice() public {
-    nft.mint(alice, 17);
-    assertEq(nft.ownerOf(17), alice);
+    nft.mint(alice, TOKEN_ID);
+    assertEq(nft.ownerOf(TOKEN_ID), alice);
 }
 
 function testAliceCannotMint() public {
     vm.prank(alice);
     vm.expectRevert("Only issuer");
-    nft.mint(alice, 17);
+    nft.mint(alice, TOKEN_ID);
 }
 ```
 
@@ -119,15 +122,15 @@ Add one more test inside `MoodNFTTest`:
 
 ```solidity
 function testHolderCanTransfer() public {
-    nft.mint(alice, 17);
+    nft.mint(alice, TOKEN_ID);
     vm.prank(alice);
-    nft.safeTransferFrom(alice, bob, 17);
-    assertEq(nft.ownerOf(17), bob);
+    nft.safeTransferFrom(alice, bob, TOKEN_ID);
+    assertEq(nft.ownerOf(TOKEN_ID), bob);
     assertEq(nft.issuer(), address(this));
 }
 ```
 
-Alice signs the transfer as the current holder. `ownerOf(17)` then returns Bob. The issuer stays the original deployer: issuer and holder serve different roles.
+Alice signs the transfer as the current holder. `ownerOf(TOKEN_ID)` then returns Bob. The issuer stays the original deployer: issuer and holder serve different roles.
 
 Run `forge test -vv` again. All four tests should pass. Each test starts with fresh state, so the transfer test does not depend on the minting test running first.
 

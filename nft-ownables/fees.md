@@ -153,37 +153,35 @@ nft = new MoodNFT(address(anchor), address(eqty));
 eqty.mint(address(nft), 1000);
 ```
 
-The fixture gives every test ten event fees, in raw test-token units. Run `forge test -vv`: all eleven existing tests should still pass, now with actual token burns.
+The fixture gives every test ten event fees, in raw test-token units. Run `forge test -vv`: all nine existing tests should still pass, now with actual token burns.
 
 Add these tests inside `MoodNFTTest`:
 
 ```solidity
 function testContractPaysEqtyFee() public {
-    nft.mint(alice, 17);
-    nft.bind(17, SUBJECT);
-    uint256 beforeBalance = eqty.balanceOf(address(nft));
+    nft.mint(alice, TOKEN_ID);
+        uint256 beforeBalance = eqty.balanceOf(address(nft));
     vm.prank(alice);
-    nft.setMood(17, 3);
+    nft.setMood(TOKEN_ID, 3);
     assertEq(eqty.balanceOf(address(nft)), beforeBalance - anchor.EQTY_FEE());
     assertEq(eqty.balanceOf(alice), 0);
     assertEq(eqty.allowance(address(nft), address(anchor)), 0);
 }
 
 function testEmptyTreasuryReverts() public {
-    nft.mint(alice, 17);
-    nft.bind(17, SUBJECT);
-    uint256 balance = eqty.balanceOf(address(nft));
+    nft.mint(alice, TOKEN_ID);
+        uint256 balance = eqty.balanceOf(address(nft));
     vm.prank(address(nft));
     eqty.burn(balance);
     vm.prank(alice);
     vm.expectRevert("Fund EQTY treasury");
-    nft.setMood(17, 3);
+    nft.setMood(TOKEN_ID, 3);
 }
 ```
 
 The first test checks that one click reduces the NFT treasury by exactly one fee and consumes the allowance. Alice starts with zero EQTY and the action succeeds. The second empties the treasury and verifies the request is rejected.
 
-Run `forge test -vv`. Expect thirteen passing tests.
+Run `forge test -vv`. Expect eleven passing tests.
 
 ## 5. Quote an ETH request payment
 
@@ -219,14 +217,14 @@ The issuer selects the fee mode. Solidity initializes the enum to `Eqty`, its fi
 
 ## 6. Route the payment
 
-Make `setMood` payable and replace its fee-approval block and Anchor call with the routing code below. Keep the existing holder, mood and subject checks. The complete function now reads:
+Make `setMood` payable and replace its fee-approval block and Anchor call with the routing code below. Keep the existing holder and mood checks and subject conversion. The complete function now reads:
 
 ```solidity
 function setMood(uint256 tokenId, uint8 mood) external payable nonReentrant {
     require(ownerOf(tokenId) == msg.sender, "Only NFT holder");
     require(mood <= 4, "Invalid mood");
-    bytes32 subjectId = subjects[tokenId];
-    require(subjectId != bytes32(0), "Not bound");
+
+    bytes32 subjectId = bytes32(tokenId);
     require(msg.value == quoteRequest(), "Incorrect payment");
     uint256 ethFee = feeMode == FeeMode.Eth ? msg.value : 0;
     if (ethFee == 0) {
@@ -254,46 +252,43 @@ Then add these tests inside `MoodNFTTest`:
 
 ```solidity
 function testHolderPaysEthFee() public {
-    nft.mint(alice, 17);
-    nft.bind(17, SUBJECT);
-    nft.setFees(MoodNFT.FeeMode.Eth, 0);
+    nft.mint(alice, TOKEN_ID);
+        nft.setFees(MoodNFT.FeeMode.Eth, 0);
     uint256 fee = nft.quoteRequest();
     uint256 eqtyBefore = eqty.balanceOf(address(nft));
     vm.deal(alice, 1 ether);
     vm.prank(alice);
-    nft.setMood{value: fee}(17, 3);
+    nft.setMood{value: fee}(TOKEN_ID, 3);
     assertEq(address(anchor).balance, fee);
     assertEq(address(nft).balance, 0);
     assertEq(eqty.balanceOf(address(nft)), eqtyBefore);
 }
 
 function testIncorrectPaymentReverts() public {
-    nft.mint(alice, 17);
-    nft.bind(17, SUBJECT);
-    nft.setFees(MoodNFT.FeeMode.Eth, 0);
+    nft.mint(alice, TOKEN_ID);
+        nft.setFees(MoodNFT.FeeMode.Eth, 0);
     vm.prank(alice);
     vm.expectRevert("Incorrect payment");
-    nft.setMood(17, 3);
+    nft.setMood(TOKEN_ID, 3);
     assertEq(address(anchor).balance, 0);
     assertEq(eqty.balanceOf(address(nft)), 1000);
 }
 
 function testZeroEthQuoteUsesEqty() public {
-    nft.mint(alice, 17);
-    nft.bind(17, SUBJECT);
-    nft.setFees(MoodNFT.FeeMode.Eth, 0);
+    nft.mint(alice, TOKEN_ID);
+        nft.setFees(MoodNFT.FeeMode.Eth, 0);
     vm.mockCall(address(anchor), abi.encodeWithSelector(
         IAnchor.quoteEthCost.selector, uint256(1)
     ), abi.encode(uint256(0)));
     vm.prank(alice);
-    nft.setMood(17, 3);
+    nft.setMood(TOKEN_ID, 3);
     assertEq(eqty.balanceOf(address(nft)), 900);
 }
 ```
 
 `vm.deal` gives Alice test ETH. The first test verifies that ETH reaches Anchor while the EQTY treasury stays intact. The second supplies an incorrect value and checks that payment is rolled back. The third sets the ETH quote to zero: Anchor's zero-value path selects EQTY, so the treasury pays in that case.
 
-Run `forge test -vv`. Expect sixteen passing tests.
+Run `forge test -vv`. Expect fourteen passing tests.
 
 ## 7. Collect request revenue
 
@@ -313,13 +308,12 @@ Add the revenue tests:
 
 ```solidity
 function testRequestRevenueStaysInNft() public {
-    nft.mint(alice, 17);
-    nft.bind(17, SUBJECT);
-    nft.setFees(MoodNFT.FeeMode.EqtyWithRevenue, 0.000001 ether);
+    nft.mint(alice, TOKEN_ID);
+        nft.setFees(MoodNFT.FeeMode.EqtyWithRevenue, 0.000001 ether);
     uint256 price = nft.quoteRequest();
     vm.deal(alice, 1 ether);
     vm.prank(alice);
-    nft.setMood{value: price}(17, 3);
+    nft.setMood{value: price}(TOKEN_ID, 3);
     assertEq(address(nft).balance, price);
     assertEq(address(anchor).balance, 0);
     assertEq(eqty.balanceOf(address(nft)), 900);
@@ -341,7 +335,7 @@ function testHolderCannotWithdrawRevenue() public {
 }
 ```
 
-Run `forge test -vv`. Expect nineteen passing tests. Then inspect a revenue-paying request:
+Run `forge test -vv`. Expect seventeen passing tests. Then inspect a revenue-paying request:
 
 ```bash
 forge test --match-test testRequestRevenueStaysInNft -vvvv

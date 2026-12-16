@@ -11,7 +11,7 @@ We will build a mood NFT: its holder presses a button in an Ownable widget to ch
 2. A Rust Ownable processes that event and stores the mood.
 3. An HTML widget displays the mood and asks the wallet to call the NFT contract.
 
-The NFT determines who can use the widget. We will test each contract feature locally before deploying to Base Sepolia.
+We forge the Ownable first. Its Rust contract calculates the NFT ID from its Ownable ID, then we mint the NFT using the ID returned in its metadata. The NFT determines who can use the widget. We will test each contract feature locally before deploying to Base Sepolia.
 
 ## 1. Install the Solidity tools
 
@@ -89,7 +89,7 @@ The SDK will build the Rust Ownable into WebAssembly and package it with the wid
 | Part | Build | Check |
 | --- | --- | --- |
 | [An NFT and its holder](nft-contract.md) | Deployment, minting and transfer | Issuer and holder tests |
-| [Publish a mood event](public-events.md) | Subject binding and `setMood` | Event payload and authorization tests |
+| [Publish a mood event](public-events.md) | Deterministic subject and `setMood` | Event payload and authorization tests |
 | [Pay the event fee](fees.md) | EQTY sponsorship and two ETH modes | Treasury, payment and rollback tests |
 | [Build the Ownable](ownable.md) | NFT binding, mood state and replay | Rust event-processing tests |
 | [Build the widget](widget.md) | Render state and request an NFT call | Button and cancellation checks |

@@ -96,51 +96,19 @@ nft = new MoodNFT(address(anchor));
 
 Run `forge test -vv`. The same four tests should pass using the new constructor.
 
-## 2. Link the NFT to its Ownable
+## 2. Use the NFT ID as the event subject
 
-Add this mapping and function inside `MoodNFT`:
+The Ownable contract receives its own ID while being forged. It hashes the decoded hexadecimal ID with Keccak-256 and converts the resulting 32 bytes into its NFT's `uint256` ID. Its `get_info` response contains that ID together with the NFT contract address and network.
 
-```solidity
-mapping(uint256 => bytes32) public subjects;
+We will forge the Ownable first, read its calculated NFT ID, then mint the NFT with that ID. The contract can be forged while the NFT is still unminted.
 
-function bind(uint256 tokenId, bytes32 subjectId) external onlyIssuer {
-    ownerOf(tokenId);
-    require(subjectId != bytes32(0), "Empty subject");
-    require(subjects[tokenId] == bytes32(0), "Already bound");
-    subjects[tokenId] = subjectId;
-}
-```
-
-`subjects[17]` stores the event-stream identifier for token #17. Calling `ownerOf` first checks that the token exists. The other checks require a nonempty subject and make the association permanent after the issuer sets it.
-
-For the local tests, add this constant inside `MoodNFTTest`:
+For an application event the NFT contract converts its token ID back to `bytes32`. This produces the same Anchor subject:
 
 ```solidity
-bytes32 constant SUBJECT = keccak256("test-ownable");
+bytes32 subjectId = bytes32(tokenId);
 ```
 
-It is an arbitrary test identifier. During deployment we will copy the real subject ID from the issued Ownable.
-
-Add the binding tests inside `MoodNFTTest`:
-
-```solidity
-function testOnlyIssuerCanBind() public {
-    nft.mint(alice, 17);
-    vm.prank(alice);
-    vm.expectRevert("Only issuer");
-    nft.bind(17, SUBJECT);
-}
-
-function testBindingIsFixed() public {
-    nft.mint(alice, 17);
-    nft.bind(17, SUBJECT);
-    assertEq(nft.subjects(17), SUBJECT);
-    vm.expectRevert("Already bound");
-    nft.bind(17, keccak256("different-subject"));
-}
-```
-
-Run `forge test -vv`. Expect six passing tests. These establish who can bind a token and that the subject cannot be changed afterwards.
+This cast preserves all 256 bits. In our tests `TOKEN_ID` comes from `keccak256(hex"00")`, so `bytes32(TOKEN_ID)` is the subject of that test Ownable. Keep using the test constant introduced on the previous page.
 
 ## 3. Let the holder publish a mood
 
@@ -150,13 +118,13 @@ Add this function inside `MoodNFT`:
 function setMood(uint256 tokenId, uint8 mood) external {
     require(ownerOf(tokenId) == msg.sender, "Only NFT holder");
     require(mood <= 4, "Invalid mood");
-    bytes32 subjectId = subjects[tokenId];
-    require(subjectId != bytes32(0), "Not bound");
+
+    bytes32 subjectId = bytes32(tokenId);
     anchor.emitPublicEvent(subjectId, "set_mood", abi.encode(tokenId, mood));
 }
 ```
 
-`ownerOf(tokenId)` checks the holder at transaction time. Moods are numbered 0 to 4, from 😭 to 😄. The subject selects the Ownable stream; the payload contains the token ID and mood.
+`ownerOf(tokenId)` checks the holder at transaction time. Moods are numbered 0 to 4, from 😭 to 😄. The subject is derived from the token ID and selects the Ownable stream; the payload contains the token ID and mood.
 
 `abi.encode(tokenId, mood)` produces two ABI words, each 32 bytes. The Rust Ownable will decode the same `(uint256, uint8)` layout. Putting the token ID in the payload lets it check which token the action belongs to.
 
@@ -175,15 +143,14 @@ Then add the event test:
 
 ```solidity
 function testHolderPublishesMood() public {
-    nft.mint(alice, 17);
-    nft.bind(17, SUBJECT);
-    vm.expectEmit(true, true, false, true, address(anchor));
+    nft.mint(alice, TOKEN_ID);
+        vm.expectEmit(true, true, false, true, address(anchor));
     emit PublicEvent(
-        SUBJECT, address(nft), "set_mood", abi.encode(uint256(17), uint8(3)),
+        bytes32(TOKEN_ID), address(nft), "set_mood", abi.encode(uint256(TOKEN_ID), uint8(3)),
         uint64(block.timestamp)
     );
     vm.prank(alice);
-    nft.setMood(17, 3);
+    nft.setMood(TOKEN_ID, 3);
 }
 ```
 
@@ -195,48 +162,44 @@ Run this test with a call trace:
 forge test --match-test testHolderPublishesMood -vvvv
 ```
 
-Read the trace from the `MoodNFT::setMood` call to `MockAnchor::emitPublicEvent`. The mock emits `PublicEvent` with the bound subject, NFT source and encoded mood. This shows the complete contract-to-Anchor call path.
+Read the trace from the `MoodNFT::setMood` call to `MockAnchor::emitPublicEvent`. The mock emits `PublicEvent` with the derived subject, NFT source and encoded mood. This shows the complete contract-to-Anchor call path.
 
 ## 5. Exercise the rejected requests and a transfer
 
 Add these tests inside `MoodNFTTest`:
 
 ```solidity
-function testUnboundTokenCannotPublish() public {
-    nft.mint(alice, 17);
+function testUnknownTokenCannotPublish() public {
     vm.prank(alice);
-    vm.expectRevert("Not bound");
-    nft.setMood(17, 3);
+    vm.expectRevert(abi.encodeWithSignature("ERC721NonexistentToken(uint256)", TOKEN_ID));
+    nft.setMood(TOKEN_ID, 3);
 }
 function testOtherAccountCannotSetMood() public {
-    nft.mint(alice, 17);
-    nft.bind(17, SUBJECT);
-    vm.prank(bob);
+    nft.mint(alice, TOKEN_ID);
+        vm.prank(bob);
     vm.expectRevert("Only NFT holder");
-    nft.setMood(17, 3);
+    nft.setMood(TOKEN_ID, 3);
 }
 
 function testMoodMustBeInRange() public {
-    nft.mint(alice, 17);
-    nft.bind(17, SUBJECT);
-    vm.prank(alice);
+    nft.mint(alice, TOKEN_ID);
+        vm.prank(alice);
     vm.expectRevert("Invalid mood");
-    nft.setMood(17, 5);
+    nft.setMood(TOKEN_ID, 5);
 }
 
 function testTransferChangesWhoCanSetMood() public {
-    nft.mint(alice, 17);
-    nft.bind(17, SUBJECT);
-    vm.prank(alice);
-    nft.safeTransferFrom(alice, bob, 17);
+    nft.mint(alice, TOKEN_ID);
+        vm.prank(alice);
+    nft.safeTransferFrom(alice, bob, TOKEN_ID);
     vm.prank(alice);
     vm.expectRevert("Only NFT holder");
-    nft.setMood(17, 3);
+    nft.setMood(TOKEN_ID, 3);
     vm.prank(bob);
-    nft.setMood(17, 3);
+    nft.setMood(TOKEN_ID, 3);
 }
 ```
 
-The first three rejection cases establish the action's rules: a token needs a subject, the caller must hold it, and the mood must fit the five-value range. The last test transfers the NFT and then calls `setMood` from both accounts. Bob gains control through ERC-721 ownership.
+The rejection cases establish the action's rules: the NFT must exist, the caller must hold it, and the mood must fit the five-value range. The last test transfers the NFT and then calls `setMood` from both accounts. Bob gains control through ERC-721 ownership.
 
-Run `forge test -vv`. Expect eleven passing tests. Next we will [pay the event fee](fees.md) so this call path also works with a fee-charging Anchor.
+Run `forge test -vv`. Expect nine passing tests. Next we will [pay the event fee](fees.md) so this call path also works with a fee-charging Anchor.
