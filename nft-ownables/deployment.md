@@ -24,7 +24,7 @@ yarn ownables:build nft-mood
 yarn dev
 ```
 
-Open the SDK URL printed by Vite. Its RPC, Anchor and Hub configuration must refer to the same Base Sepolia environment. The Hub must allow that SDK origin through CORS and run its Base Sepolia indexer, as described in [SDK setup](../sdk.md#environment-variables).
+Open the SDK URL printed by Vite. Its RPC, Anchor and Hub configuration must refer to the same Base Sepolia environment. The RPC must serve historical contract code. Set the Hub's `INDEXER_LOG_BLOCK_RANGE` to fit the RPC's log query limit (200 blocks for the public Base Sepolia RPC). The Hub must allow that SDK origin through CORS, enable recipient discovery, and run its Base Sepolia indexer, as described in [SDK setup](../sdk.md#environment-variables).
 
 Use three roles throughout this page: the **issuer** deploys and issues, **Alice** starts as holder, and **Bob** receives the NFT. The issuer signs the contract deployment and the Ownable issuance with the same account. This allows the wallet to verify their provenance automatically.
 
@@ -67,12 +67,12 @@ Open the SDK wallet with the **issuer account**, the account that deployed `Mood
 
 1. Click **Issue an Ownable**, then **Upload package**.
 2. Select `ownables/nft-mood.zip`, then **NFT Mood**.
-3. Choose **Link to NFT**, select **Base Sepolia**, and enter `NFT_ADDRESS`.
-4. Select **Alice** as the NFT recipient and start forging.
+3. On **Link to NFT**, check that the connected network is **Base Sepolia** and enter `NFT_ADDRESS`.
+4. Enter Alice's address as **NFT recipient** and click **Forge and mint**.
 5. Sign the Ownable issuance and confirm its anchoring transaction. Its contract calculates the NFT ID and returns it through `get_info`.
 6. Wait while the wallet saves the Ownable and publishes its package and initial history to the Hub.
 7. The wallet checks whether the NFT exists. For this fresh instance it asks you to confirm `MoodNFT.mint(ALICE_ADDRESS, NFT_ID)`.
-8. Confirm the mint transaction as the issuer. Wait for the wallet to verify the receipt and show the NFT as minted to Alice.
+8. Review the mint details and click **Continue to wallet**. Confirm the mint transaction as the issuer. Wait for the wallet to verify the receipt and show the NFT as minted to Alice.
 
 The wallet checks the deployment signer automatically. Its forge flow reads the calculated token ID directly from the Ownable, resolves the declared mint method, and constructs the mint transaction. The confirmation shows the NFT contract, recipient, calculated ID and network fee.
 
@@ -119,7 +119,7 @@ cast send "$EQTY_ADDRESS" "transfer(address,uint256)" "$NFT_ADDRESS" "$FUNDING_A
 ```
 
 1. Connect the SDK wallet as **Alice** and open the NFT's Ownable.
-2. Click **☀️** and approve `MoodNFT.setMood(NFT_ID, 3)` in the wallet.
+2. Click **☀️**, review the payment, click **Continue to wallet**, and approve `MoodNFT.setMood(NFT_ID, 3)` in the wallet.
 3. The transaction sends **0 ETH** to `MoodNFT`, apart from the network gas fee.
 4. Wait for the emoji to change from 😐 to 🙂.
 5. Open **More information** to see a `set_mood` public event whose source is `NFT_ADDRESS`.

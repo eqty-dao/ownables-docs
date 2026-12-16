@@ -59,6 +59,8 @@ pub const NETWORK_ID: Item<u32> = Item::new("network_id");
 
 In `src/msg.rs`, remove `ownables_transfer` from the imports and remove `#[ownables_transfer]` above `ExecuteMsg`. Remove `use cosmwasm_std::Addr;` too. Keep the empty `ExecuteMsg` enum and all the instantiate and query macros. The NFT's ERC-721 functions handle its transfers.
 
+In `examples/schema.rs`, replace `InfoResponse` with `NftInfoResponse` in the import and in `schema_for!`. The package build will then export the schema for the NFT response returned by `get_info`.
+
 ## 3. Define the event layout and info response
 
 In `src/contract.rs`, replace the imports and the `CONTRACT_NAME` and `CONTRACT_VERSION` constants at the top with:
