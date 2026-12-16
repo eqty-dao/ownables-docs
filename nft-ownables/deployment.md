@@ -69,7 +69,7 @@ Open the SDK wallet with the **issuer account**, the account that deployed `Mood
 2. Select `ownables/nft-mood.zip`, then **NFT Mood**.
 3. Choose **Link to NFT**, select **Base Sepolia**, and enter `NFT_ADDRESS`.
 4. Select **Alice** as the NFT recipient and start forging.
-5. Sign the Ownable issuance. Its contract calculates the NFT ID and returns it through `get_info`.
+5. Sign the Ownable issuance and confirm its anchoring transaction. Its contract calculates the NFT ID and returns it through `get_info`.
 6. Wait while the wallet saves the Ownable and publishes its package and initial history to the Hub.
 7. The wallet checks whether the NFT exists. For this fresh instance it asks you to confirm `MoodNFT.mint(ALICE_ADDRESS, NFT_ID)`.
 8. Confirm the mint transaction as the issuer. Wait for the wallet to verify the receipt and show the NFT as minted to Alice.
@@ -92,21 +92,13 @@ For this instance, `get_info` returns the following shape, with the real address
 
 The signed instantiate message contains the NFT network and contract address. The Ownable contract calculates `nft.id` itself from `msg.ownable_id`; the caller supplies no token ID.
 
-## 4. Check minting and retry a cancelled request
+## 4. Check the forged instance
 
-Open **More information**. It shows the calculated NFT ID, mint transaction and current NFT holder. The NFT ID in the receipt must match the value returned by the forged Ownable.
+Open **More information**. It shows the calculated NFT ID, mint transaction and Alice as the current NFT holder. The NFT ID in the confirmed mint must match the value returned by the forged Ownable.
 
-Test cancellation with a second instance:
+The wallet derives the current holder from the NFT contract. The Ownable's metadata keeps its issuer and NFT reference, while its application state keeps the mood.
 
-1. Forge another NFT Mood Ownable and cancel its mint request in the wallet.
-2. Check that the Ownable remains in the list with **NFT mint pending**.
-3. Reload the page and open that same instance.
-4. Click **Retry mint**. The wallet checks the contract again, then asks for the missing transaction.
-5. Confirm it and wait for **Minted**.
-
-Retry preserves the original Ownable ID and calculated NFT ID. If an earlier mint succeeded despite a lost connection, the wallet verifies that token and completes the existing flow. An RPC outage is shown as a retryable connection error. A previously confirmed NFT that was later burned is treated as burned and requires an explicit lifecycle policy.
-
-Continue the mood exercise with the first instance, minted to Alice.
+For this successful forge, the package and initial history are already on the Hub. This will let Bob open the same Ownable after the transfer later in this guide.
 
 ## 5. Fund the event fees and change the mood
 
@@ -135,8 +127,6 @@ cast send "$EQTY_ADDRESS" "transfer(address,uint256)" "$NFT_ADDRESS" "$FUNDING_A
 
 The contract approves the quoted EQTY fee from its own treasury. If the treasury runs out, the request reverts and the mood stays unchanged.
 
-
-If the transaction reverts, inspect the reason: `Only NFT holder` means the signing account differs from `ownerOf(NFT_ID)`; `Fund EQTY treasury` means the NFT balance is below the current event fee. If the receipt succeeds while the emoji is still unchanged, check Hub indexing and the public event's subject and source in **More information**.
 
 ## 6. Try the other payment modes
 
@@ -183,11 +173,11 @@ cast send "$NFT_ADDRESS" "setFees(uint8,uint256)" 0 0 \
 
 1. Connect as Alice, select **Transfer** on the NFT Ownable, and enter Bob's address.
 2. Confirm the ERC-721 `safeTransferFrom(Alice, Bob, NFT_ID)` transaction.
-3. Connect as Bob and open the same Ownable from his NFT inventory.
+3. Open a separate browser profile with an empty Ownables wallet, connect as Bob, and open the Ownable from his available assets.
 4. Check that its mood is unchanged, then use **☁️** to change it.
 5. Reconnect as Alice. Her controls are disabled and `setMood` from her account now reverts.
 
-The wallet transfers the NFT. Bob loads the already-published Ownable history from the Hub. Its issuer, NFT binding and mood history remain the same.
+The wallet transfers the NFT. The Hub refreshes availability from NFT ownership. Bob's fresh wallet discovers the association and loads the already-published Ownable package and history from the Hub. Its issuer, NFT binding and mood history remain the same.
 
 To test a transfer outside the Ownables wallet, send the NFT back with `cast`, signing as **Bob**:
 
@@ -202,3 +192,5 @@ cast send "$NFT_ADDRESS" "safeTransferFrom(address,address,uint256)" \
 Refresh the SDK wallet as Alice. She can use the widget again. The wallet reads the NFT's current holder, while the Ownable replays its application events.
 
 You have now exercised the same ownership, event and fee behavior first in local tests and then through the NFT, Ownable and widget together.
+
+To exercise cancellation, interruption and failed requests with this same example, continue with [Recover an interrupted flow](recovery.md).

@@ -207,9 +207,10 @@ On the [next page](deployment.md), we will deploy, issue and open this package. 
 | --- | --- |
 | Open as Alice, the NFT holder | The middle emoji appears and both buttons are enabled |
 | Click **☀️** | Buttons disable and the wallet requests confirmation for `setMood(NFT_ID, 3)` |
-| Cancel the wallet request | An error message appears; buttons become available and the mood stays the same |
-| Click again and confirm | The transaction succeeds and the Ownable state changes the emoji to 🙂 |
+| Confirm the request | The transaction succeeds and the Ownable state changes the emoji to 🙂 |
 | Open as another account | The host disables mood actions |
 | Reach mood 4 | The Happier button is disabled; Sadder remains available |
 
 A successful click follows the full path: widget request, host validation, NFT holder check, Anchor fee payment, public event, Ownable replay, widget state.
+
+The [recovery exercises](recovery.md) check wallet cancellation and failed calls separately.

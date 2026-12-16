@@ -82,7 +82,6 @@ const SET_MOOD: &str = "set_mood";
 
 // Must match abi.encode(tokenId, mood) in MoodNFT.setMood.
 type MoodEvent = sol!((uint256, uint8));
-
 ```
 
 `MoodEvent` matches the tuple passed to `abi.encode(tokenId, mood)` in Solidity. Both sides must agree on field order and integer widths.

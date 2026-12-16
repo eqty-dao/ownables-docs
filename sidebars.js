@@ -16,6 +16,7 @@ const sidebars = {
         'nft-ownables/ownable',
         'nft-ownables/widget',
         'nft-ownables/deployment',
+        'nft-ownables/recovery',
       ],
     },
   ],

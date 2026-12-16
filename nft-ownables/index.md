@@ -92,7 +92,9 @@ The SDK will build the Rust Ownable into WebAssembly and package it with the wid
 | [Publish a mood event](public-events.md) | Deterministic subject and `setMood` | Event payload and authorization tests |
 | [Pay the event fee](fees.md) | EQTY sponsorship and two ETH modes | Treasury, payment and rollback tests |
 | [Build the Ownable](ownable.md) | NFT binding, mood state and replay | Rust event-processing tests |
-| [Build the widget](widget.md) | Render state and request an NFT call | Button and cancellation checks |
+| [Build the widget](widget.md) | Render state and request an NFT call | State, buttons and confirmed calls |
 | [Deploy and use it](deployment.md) | Base Sepolia deployment and issuance | Change the mood and transfer the NFT |
 
 For the final page, prepare an issuer account and two holder accounts, Alice and Bob, on Base Sepolia. The issuer needs test ETH for deployment and EQTY to fund event fees. Both holders need test ETH for transaction gas. Configure the SDK and Hub for the same Base Sepolia RPC and Anchor deployment using the [SDK environment settings](../sdk.md#environment-variables). The Hub must allow the SDK origin through CORS and run its Base Sepolia indexer.
+
+[Recover an interrupted flow](recovery.md) covers cancellation, retry and failed requests after completing the normal flow.
