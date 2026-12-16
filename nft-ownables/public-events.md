@@ -96,7 +96,7 @@ nft = new MoodNFT(address(anchor));
 
 Run `forge test -vv`. The same four tests should pass using the new constructor.
 
-## 2. Bind token #17 to an Ownable subject
+## 2. Link the NFT to its Ownable
 
 Add this mapping and function inside `MoodNFT`:
 
