@@ -8,7 +8,7 @@ This guide walks through creating an NFT with an Ownable mood widget, based on `
 
 We build the emoji widget again. Its buttons call an ERC-721 contract on Base Sepolia. That contract checks who owns the NFT, pays the Anchor fee, and publishes a public event. The Ownable processes the event to update its mood.
 
-The NFT determines ownership. Transferring it also transfers control of the widget, without a private Ownable transfer or an owner-update event.
+The NFT determines ownership. Transferring it also transfers control of the widget.
 
 ## Prerequisites
 
@@ -17,8 +17,6 @@ The NFT determines ownership. Transferring it also transfers control of the widg
 - [Foundry](https://getfoundry.sh/) is installed, providing `forge` and `cast`.
 - An issuer account has Base Sepolia ETH for deployment and EQTY for event fees.
 - Two holder accounts, Alice and Bob, have Base Sepolia ETH for gas.
-
-[My First Ownable](my-first-ownable.md) introduces widgets and state. [Public Events](public-events.md) introduces the Anchor event flow. You don't need their projects or existing Ownables.
 
 Use the issuer account to deploy the NFT contract and issue the Ownable. Alice will receive NFT #17. These accounts can be different: the issuer creates the asset, while the NFT holder controls it.
 
@@ -138,9 +136,9 @@ contract MoodNFT is ERC721, ReentrancyGuard {
 }
 ```
 
-The NFT contract calls Anchor itself, so Anchor records the NFT contract as the event's `source`. An unrelated account cannot change the mood by publishing the same payload directly to Anchor.
+The NFT contract calls Anchor itself, so Anchor records the NFT contract as the event's `source`.
 
-`bind` fixes each token's Ownable subject once. `setMood` checks the current holder on every request. It does not accept an approved operator as a substitute for the holder.
+`bind` fixes each token's Ownable subject once. `setMood` requires the caller to be the current NFT holder on every request.
 
 Build the contract:
 
@@ -232,11 +230,11 @@ pub const PACKAGE_CID: Item<String> = Item::new("package_cid");
 pub const NETWORK_ID: Item<u32> = Item::new("network_id");
 ```
 
-There is no `owner` in this state. The wallet resolves ownership with `ownerOf(17)` on the bound NFT contract.
+The state stores the issuer, NFT binding and mood. The wallet resolves ownership with `ownerOf(17)` on the bound NFT contract.
 
 In `ownables/nft-mood/src/msg.rs`, remove `ownables_transfer` from the imports and remove `#[ownables_transfer]` above `ExecuteMsg`. Keep the empty `ExecuteMsg` enum and all the instantiate and query macros. Remove the now-unused `use cosmwasm_std::Addr;` import.
 
-The Ownable has no private transfer or mood commands. NFT transfers happen on the ERC-721 contract; mood changes arrive as public events.
+NFT transfers happen on the ERC-721 contract; mood changes arrive as public events.
 
 ## 4. Process events from the NFT
 
@@ -358,9 +356,9 @@ pub fn query(deps: Deps, _env: Env, msg: QueryMsg) -> StdResult<Binary> {
 
 Keep the starter's `src/lib.rs` and `src/error.rs`. They provide the host ABI and error types.
 
-The wallet and Hub validate the configured chain, Anchor address, Ownable subject and event identity before passing events to `register`. The Ownable checks the NFT source, token ID and mood. The NFT contract has already checked the holder when the transaction ran. Replaying an older event must not check today's holder again.
+The wallet and Hub validate the configured chain, Anchor address, Ownable subject and event identity before passing events to `register`. The Ownable checks the NFT source, token ID and mood. The NFT contract checks the holder when the transaction runs. Replay applies the resulting application event.
 
-`encode_public_event` rejects requests because this widget calls the NFT contract. It does not publish an EOA-originated Anchor event through `emit`.
+`encode_public_event` rejects requests because this widget calls the NFT contract.
 
 ## 5. Declare the widget action
 
@@ -386,9 +384,9 @@ Create `ownables/nft-mood/contract-actions.json`:
 
 The package includes this declaration. The wallet recognizes the `erc721-mood-v1` profile and checks the declared action against its supported policy. It supplies the verified NFT address, chain and token ID, encodes the call, and quotes the ETH amount. The widget supplies only a mood.
 
-The wallet automatically matches the signed Ownable issuer to the signer of the NFT contract's deployment transaction. It does not trust a contract's `owner()` or `issuer()` getter as proof of that relationship. This example uses a direct, non-upgradeable deployment.
+The wallet automatically matches the signed Ownable issuer to the signer of the NFT contract's deployment transaction. This example uses a direct, non-upgradeable deployment.
 
-This action permits `setMood` on the bound NFT. It grants no token approvals, permits, arbitrary contract targets or arbitrary calldata. Transaction confirmation shows the actual contract, method and ETH payment.
+This action permits `setMood` on the bound NFT with a mood between 0 and 4. Transaction confirmation shows the actual contract, method and ETH payment.
 
 ## 6. Make the widget call the NFT
 
@@ -501,7 +499,7 @@ Open the SDK wallet with the **issuer account**, the account that deployed `Mood
 5. Issue the Ownable and publish its package and initial event chain to the Hub.
 6. Open **More information** and copy the **Public event subject ID**.
 
-The wallet checks the deployment signer automatically. Alice does not sign issuance, and the issuer does not become the NFT holder by issuing the companion.
+The wallet checks the deployment signer automatically. The issuer signs the Ownable issuance; Alice holds the NFT.
 
 For this instance, `get_info` returns the following shape, with the real addresses substituted:
 
@@ -518,7 +516,7 @@ For this instance, `get_info` returns the following shape, with the real address
 }
 ```
 
-There is no `owner` field. The `nft` value is part of the signed instantiate message, so a holder cannot replace the association by editing the widget.
+The `nft` value is part of the signed instantiate message, which authenticates the association.
 
 In the Solidity project terminal, bind the copied subject using the issuer account:
 
@@ -528,7 +526,7 @@ cast send "$NFT_ADDRESS" "bind(uint256,bytes32)" 17 "$SUBJECT_ID" \
   --rpc-url "$BASE_SEPOLIA_RPC_URL" --interactive
 ```
 
-Copy the subject ID exactly, including `0x`. It identifies the Ownable's event stream; it is not the package CID, NFT ID or NFT address.
+Copy the subject ID exactly, including `0x`. It identifies the Ownable's event stream.
 
 ## 8. Fund the event fees and change the mood
 
@@ -555,7 +553,7 @@ cast send "$EQTY_ADDRESS" "transfer(address,uint256)" "$NFT_ADDRESS" "$FUNDING_A
 5. Open **More information** to see a `set_mood` public event whose source is `NFT_ADDRESS`.
 6. Refresh and reopen the same Ownable. Its mood remains 🙂, reconstructed from its event history.
 
-The contract approves only the quoted EQTY fee from its own treasury. Alice does not approve any of her EQTY or other tokens. If the treasury runs out, the request reverts and the mood stays unchanged.
+The contract approves the quoted EQTY fee from its own treasury. If the treasury runs out, the request reverts and the mood stays unchanged.
 
 ## 9. Try the other payment modes
 
@@ -606,7 +604,7 @@ cast send "$NFT_ADDRESS" "setFees(uint8,uint256)" 0 0 \
 4. Check that its mood is unchanged, then use **☁️** to change it.
 5. Reconnect as Alice. Her controls are disabled and `setMood` from her account now reverts.
 
-The wallet transfers the NFT, not a private event-chain owner field. Bob loads the already-published Ownable history from the Hub. Its issuer, NFT binding and mood history remain the same.
+The wallet transfers the NFT. Bob loads the already-published Ownable history from the Hub. Its issuer, NFT binding and mood history remain the same.
 
 To test a transfer outside the Ownables wallet, send the NFT back with `cast`, signing as **Bob**:
 
@@ -617,4 +615,4 @@ cast send "$NFT_ADDRESS" "safeTransferFrom(address,address,uint256)" \
   --rpc-url "$BASE_SEPOLIA_RPC_URL" --interactive
 ```
 
-Refresh the SDK wallet as Alice. She can use the widget again. No public owner-update event is needed: the wallet reads the NFT's current holder, while the Ownable replays only its application events.
+Refresh the SDK wallet as Alice. She can use the widget again. The wallet reads the NFT's current holder, while the Ownable replays its application events.
