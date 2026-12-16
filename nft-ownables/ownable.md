@@ -66,14 +66,13 @@ In `src/contract.rs`, replace the imports and the `CONTRACT_NAME` and `CONTRACT_
 ```rust
 use alloy_sol_types::sol;
 use cosmwasm_std::{
-    to_json_binary, Addr, Binary, Deps, DepsMut, Env, MessageInfo, Response, StdResult,
+    to_json_binary, Binary, Deps, DepsMut, Env, MessageInfo, Response, StdResult,
 };
 use cw2::set_contract_version;
 use ownable_std::{
     decode_abi_for, package_title_from_name, EncodePublicEventRequest,
-    Metadata, NFT, OwnableEvent, PublicEvent,
+    Metadata, NftInfoResponse, OwnableEvent, PublicEvent,
 };
-use serde::Serialize;
 
 use crate::error::ContractError;
 use crate::msg::{ExecuteMsg, InstantiateMsg, QueryMsg};
@@ -84,17 +83,11 @@ const SET_MOOD: &str = "set_mood";
 // Must match abi.encode(tokenId, mood) in MoodNFT.setMood.
 type MoodEvent = sol!((uint256, uint8));
 
-#[derive(Serialize)]
-struct NftInfoResponse {
-    issuer: Addr,
-    nft: NFT,
-    ownable_type: String,
-}
 ```
 
 `MoodEvent` matches the tuple passed to `abi.encode(tokenId, mood)` in Solidity. Both sides must agree on field order and integer widths.
 
-`NftInfoResponse` is the response to `get_info`. It returns the signed issuer and NFT reference so the host can resolve the holder. The widget will receive the separate `Config` state.
+`NftInfoResponse` is the shared NFT-mode response provided by `ownable-std` for `get_info`. It returns the signed issuer and NFT reference so the host can resolve the holder. The widget will receive the separate `Config` state.
 
 ## 4. Initialize a bound instance
 

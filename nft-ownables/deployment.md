@@ -67,12 +67,14 @@ Open the SDK wallet with the **issuer account**, the account that deployed `Mood
 
 1. Click **Issue an Ownable**, then **Upload package**.
 2. Select `ownables/nft-mood.zip`, then **NFT Mood**.
-3. Choose **Link to NFT**.
-4. Select **Base Sepolia** and enter `NFT_ADDRESS`.
-5. Issue the Ownable and publish its package and initial event chain to the Hub.
-6. Open **More information** and copy the calculated **NFT token ID**, using its decimal string exactly.
+3. Choose **Link to NFT**, select **Base Sepolia**, and enter `NFT_ADDRESS`.
+4. Select **Alice** as the NFT recipient and start forging.
+5. Sign the Ownable issuance. Its contract calculates the NFT ID and returns it through `get_info`.
+6. Wait while the wallet saves the Ownable and publishes its package and initial history to the Hub.
+7. The wallet checks whether the NFT exists. For this fresh instance it asks you to confirm `MoodNFT.mint(ALICE_ADDRESS, NFT_ID)`.
+8. Confirm the mint transaction as the issuer. Wait for the wallet to verify the receipt and show the NFT as minted to Alice.
 
-The wallet checks the deployment signer automatically. The issuer signs the Ownable issuance. The Ownable contract derives the NFT ID locally; the NFT will be minted to Alice next.
+The wallet checks the deployment signer automatically. Its forge flow reads the calculated token ID directly from the Ownable, resolves the declared mint method, and constructs the mint transaction. The confirmation shows the NFT contract, recipient, calculated ID and network fee.
 
 For this instance, `get_info` returns the following shape, with the real addresses substituted:
 
@@ -90,19 +92,21 @@ For this instance, `get_info` returns the following shape, with the real address
 
 The signed instantiate message contains the NFT network and contract address. The Ownable contract calculates `nft.id` itself from `msg.ownable_id`; the caller supplies no token ID.
 
-## 4. Mint the NFT using the forged metadata
+## 4. Check minting and retry a cancelled request
 
-In the Solidity terminal, set the exact decimal NFT ID copied from `get_info`:
+Open **More information**. It shows the calculated NFT ID, mint transaction and current NFT holder. The NFT ID in the receipt must match the value returned by the forged Ownable.
 
-```bash
-export NFT_ID="CALCULATED_UINT256_TOKEN_ID"
-cast send "$NFT_ADDRESS" "mint(address,uint256)" "$ALICE_ADDRESS" "$NFT_ID" \
-  --rpc-url "$BASE_SEPOLIA_RPC_URL" --interactive
-cast call "$NFT_ADDRESS" "ownerOf(uint256)(address)" "$NFT_ID" \
-  --rpc-url "$BASE_SEPOLIA_RPC_URL"
-```
+Test cancellation with a second instance:
 
-Sign the mint transaction as the issuer. The holder query should now return Alice. The ID is the value already calculated by the Ownable; minting creates the matching NFT. Future NFT actions convert that token ID to `bytes32` when calling Anchor.
+1. Forge another NFT Mood Ownable and cancel its mint request in the wallet.
+2. Check that the Ownable remains in the list with **NFT mint pending**.
+3. Reload the page and open that same instance.
+4. Click **Retry mint**. The wallet checks the contract again, then asks for the missing transaction.
+5. Confirm it and wait for **Minted**.
+
+Retry preserves the original Ownable ID and calculated NFT ID. If an earlier mint succeeded despite a lost connection, the wallet verifies that token and completes the existing flow. An RPC outage is shown as a retryable connection error. A previously confirmed NFT that was later burned is treated as burned and requires an explicit lifecycle policy.
+
+Continue the mood exercise with the first instance, minted to Alice.
 
 ## 5. Fund the event fees and change the mood
 
@@ -189,6 +193,7 @@ To test a transfer outside the Ownables wallet, send the NFT back with `cast`, s
 
 ```bash
 export BOB_ADDRESS="0xBOB_ADDRESS"
+export NFT_ID="TOKEN_ID_OF_THE_FIRST_INSTANCE"
 cast send "$NFT_ADDRESS" "safeTransferFrom(address,address,uint256)" \
   "$BOB_ADDRESS" "$ALICE_ADDRESS" "$NFT_ID" \
   --rpc-url "$BASE_SEPOLIA_RPC_URL" --interactive

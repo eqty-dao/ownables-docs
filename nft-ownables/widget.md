@@ -120,16 +120,41 @@ Create `ownables/nft-mood/contract-actions.json`:
       "target": "bound_nft",
       "function": "setMood(uint256,uint8)",
       "arguments": [
-        { "binding": "nft.id" },
-        { "input": "mood", "type": "uint8", "minimum": 0, "maximum": 4 }
+        {
+          "binding": "nft.id"
+        },
+        {
+          "input": "mood",
+          "type": "uint8",
+          "minimum": 0,
+          "maximum": 4
+        }
       ],
-      "payment": { "quote": "quoteRequest()" }
+      "payment": {
+        "quote": "quoteRequest()"
+      }
     }
+  },
+  "mint": {
+    "target": "bound_nft",
+    "function": "mint(address,uint256)",
+    "arguments": [
+      {
+        "input": "recipient",
+        "type": "address"
+      },
+      {
+        "binding": "nft.id"
+      }
+    ],
+    "value": "0"
   }
 }
 ```
 
-Read the declaration from the action name down:
+The `mint` declaration describes the transaction used by the forge flow. It takes the selected recipient and the NFT ID already calculated by the Ownable. The host checks it against the recognized contract profile and runs it as the issuer. The widget's interactive action remains `set_mood`.
+
+Read the action declaration from the action name down:
 
 - `set_mood` is the action the widget requests.
 - `bound_nft` tells the host to resolve the target from this Ownable's signed NFT binding.
