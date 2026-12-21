@@ -94,7 +94,7 @@ The signed instantiate message contains the NFT network and contract address. Th
 
 ## 4. Check the forged instance
 
-Open **More information**. It shows the calculated NFT ID, mint transaction and Alice as the current NFT holder. The NFT ID in the confirmed mint must match the value returned by the forged Ownable.
+The mint confirmation shows the calculated **Token ID**. Save it for the transfer exercise. After minting, the Ownable detail shows Alice as **NFT holder**. The NFT ID in the confirmed mint matches the value returned by the forged Ownable.
 
 The wallet derives the current holder from the NFT contract. The Ownable's metadata keeps its issuer and NFT reference, while its application state keeps the mood.
 
@@ -173,7 +173,7 @@ cast send "$NFT_ADDRESS" "setFees(uint8,uint256)" 0 0 \
 
 1. Connect as Alice, select **Transfer** on the NFT Ownable, and enter Bob's address.
 2. Confirm the ERC-721 `safeTransferFrom(Alice, Bob, NFT_ID)` transaction.
-3. Open a separate browser profile with an empty Ownables wallet, connect as Bob, and open the Ownable from his available assets.
+3. Open a separate browser profile with an empty Ownables wallet, connect as Bob, select the Ownable from his available assets, and click **Import from Hub**.
 4. Check that its mood is unchanged, then use **☁️** to change it.
 5. Reconnect as Alice. Her controls are disabled and `setMood` from her account now reverts.
 
