@@ -26,6 +26,8 @@ yarn dev
 
 Open the SDK URL printed by Vite. Its RPC, Anchor and Hub configuration must refer to the same Base Sepolia environment. The RPC must serve historical contract code. Set the Hub's `INDEXER_LOG_BLOCK_RANGE` to fit the RPC's log query limit (200 blocks for the public Base Sepolia RPC). The Hub must allow that SDK origin through CORS, enable recipient discovery, and run its Base Sepolia indexer, as described in [SDK setup](../sdk.md#environment-variables).
 
+You can also use the [public SDK demo](https://demo.ownables.me/) with the [public Hub](https://hub.ownables.me/). Connect your wallet on Base Sepolia and upload the ZIP you build below. The public Hub provides discovery for verified Base Sepolia NFT Ownables.
+
 Use three roles throughout this page: the **issuer** deploys and issues, **Alice** starts as holder, and **Bob** receives the NFT. The issuer signs the contract deployment and the Ownable issuance with the same account. This allows the wallet to verify their provenance automatically.
 
 ## 2. Deploy the NFT contract
