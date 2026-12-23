@@ -199,6 +199,8 @@ The host verifies the configured blockchain, Anchor deployment, subject and even
 
 Keep the starter's `ingest` and `encode_public_event` functions, which reject their requests. Also keep `src/lib.rs` and `src/error.rs`, which provide the host ABI and error types.
 
+Remove the starter's `#[cfg(test)] mod tests` block at the bottom of `src/contract.rs`. It tests the generic starter and no longer compiles with the new imports. This package's tests go in a separate `src/tests.rs` file below.
+
 ## 6. Build a repeatable event test
 
 Add to the bottom of `src/lib.rs`:
