@@ -57,7 +57,7 @@ You can configure the Hub and Base endpoints via the `.env` file.
 For the Public Events tutorial on Base Sepolia, configure:
 
 - `VITE_BASE_SEPOLIA_RPC_URL`: the RPC endpoint used by the wallet
-- `VITE_BASE_SEPOLIA_ANCHOR_ADDRESS`: the deployed Anchor contract address
+- `VITE_BASE_SEPOLIA_ANCHOR_ADDRESS`: the deployed Anchor contract address. The current Base Sepolia deployment (`0xe518BB784B8cB17e6F16e445A9275A16d61700b5`) is listed under [Deployed addresses](https://github.com/eqty-dao/eqty-contracts#deployed-addresses) in `eqty-contracts`
 - `VITE_HUB`: the Hub URL, used to track indexed public events
 
 Use the Anchor deployment and RPC network that match the Hub's Base Sepolia configuration. Restart the SDK after changing `.env`.
