@@ -1,6 +1,6 @@
-# Ownables Documentation
+# What are Ownables?
 
-**Ownables are stateful, event-driven assets with ownership and behavior.**
+**Ownables are stateful, event-driven assets with ownership and behavior.** They are part of EQTY and use the Base blockchain.
 
 Ownables are programmable digital assets that represent not just ownership, but also behavior and lifecycle. Instead of static tokens, they are entities with their own event chain where actions like creation, transfer, and consumption are recorded.
 
