@@ -72,7 +72,7 @@ The starter stores the NFT reference and displays a static widget. The test comm
 In the local SDK wallet, connect the issuer account on Base Sepolia.
 
 1. Click **Issue an Ownable**, then **Upload package**. Select `ownables/my-nft.zip` and open **My nft**.
-2. Follow **Sign event**, **Anchor event**, and **Mint NFT**. The wallet reads the collection address from the package and mints to your connected account. A payable call with a quote shows its ETH amount next to the step.
+2. Follow **Verify the NFT collection**, **Sign event**, **Anchor event**, **Publish to Hub**, and **Mint NFT**. The wallet reads the collection address from the package and mints to your connected account. A payable call with a quote shows its ETH amount next to the step.
 3. Transfer the NFT to the second account. Open the same local SDK URL in another browser profile and connect that account. Select the available Ownable and click **Import from Hub**.
 
 The wallet verifies the collection's deployment signer against the Ownable issuer. It signs the package's NFT binding into the initial event, and the Ownable stores it at initialization. The Ownable derives the token ID from its Ownable ID. The NFT contract's `ownerOf` supplies the current holder.
