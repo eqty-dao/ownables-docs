@@ -19,13 +19,13 @@ cd ../ownables-sdk
 yarn install
 ```
 
-Create a `.env` file in the SDK root and set your WalletConnect Project ID before starting the wallet:
+The wallet works with installed browser wallets such as MetaMask without extra configuration. To also enable WalletConnect and the full list of popular wallets, create a `.env` file in the SDK root and set a WalletConnect Project ID:
 
 ```dotenv
 VITE_WALLETCONNECT_PROJECT_ID=your_project_id
 ```
 
-A Project ID is required on localhost too. Without it, the SDK stops with `No projectId found` and the wallet page stays empty. You can create a project at [WalletConnect](https://walletconnect.network/).
+You can create a project at [WalletConnect](https://walletconnect.network/).
 
 If you plan to build Ownables from source:
 
@@ -68,4 +68,4 @@ Run the Hub's indexer against Base Sepolia as well. A healthy Hub without an act
 
 Choose a Hub RPC that supports `eth_getLogs` requests spanning 2,000 blocks. The public `https://sepolia.base.org` endpoint rejected ranges above 200 blocks during testing, which prevents the current Hub indexer from catching up. Also check that your wallet RPC accepts requests from the browser. `https://base-sepolia-rpc.publicnode.com` worked for both checks during testing.
 
-`VITE_WALLETCONNECT_PROJECT_ID` is required both locally and when hosting the SDK wallet.
+`VITE_WALLETCONNECT_PROJECT_ID` is optional, both locally and when hosting the SDK wallet. Without it, the wallet only supports installed browser wallets.
