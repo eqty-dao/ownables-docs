@@ -5,7 +5,7 @@ const { remarkGitBook, rehypeGitBook } = require('docusaurus-plugin-gitbook');
 const config = {
   title: 'Ownables Documentation',
   tagline: 'Stateful, event-driven assets with ownership and behavior',
-  url: 'http://localhost',
+  url: 'https://docs.ownables.me',
   baseUrl: '/',
 
   organizationName: 'eqty-dao',
